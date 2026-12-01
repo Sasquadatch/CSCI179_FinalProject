@@ -89,6 +89,12 @@ GLint _Scene::initGL() {
 
     cout << "initGL done" << endl;
 
+    GLint viewPort[4];
+    GLdouble mdlViewMat[16];
+    GLdouble projViewMat[16];
+
+    myShdr->initShdr("shdr/v.vs", "shdr/f.fs");
+
     return TRUE;
 }
 
@@ -108,6 +114,10 @@ void _Scene::reSize(GLint width, GLint height) {
 
     dimX = width;   //window size, used to map mouse clicks on the menus
     dimY = height;
+
+    glGetDoublev(GL_MODELVIEW_MATRIX, mdlViewMat);
+    glGetDoublev(GL_PROJECTION_MATRIX, projViewMat);
+    glGetIntegerv(GL_VIEWPORT, viewPort);
 }
 
 void _Scene::drawScene() {
@@ -219,6 +229,21 @@ void _Scene::drawGame() {
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
 
     glDisable(GL_FOG);
+
+    /* demo shader use
+    glUseProgram(myShdr->prog);
+    GLint loc = glGetUniformLocation(myShdr->prog, "scale");
+    if (loc != -1) {
+        glUniform1f(loc, a);
+    }
+        glPushMatrix();
+        //draw player
+        glPopMatrix();
+    glUseProgram(0);
+    (a < 0.1) ? h = 1 : NULL;
+    (a > 5.0) ? h = -1 : NULL;
+    a += 0.05 * h;
+    */
 }
 
 void _Scene::shoot() {
@@ -324,9 +349,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 }
 
 void _Scene::mseMap(int x, int y) {
-    GLint viewPort[4];
-    GLdouble mdlViewMat[16];
-    GLdouble projViewMat[16];
+    
     GLfloat winX, winY, winZ;
 
     glGetDoublev(GL_MODELVIEW_MATRIX, mdlViewMat);
