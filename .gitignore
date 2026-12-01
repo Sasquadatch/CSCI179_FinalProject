@@ -77,3 +77,9 @@ Debug/
 *.filters
 *.user
 
+#MacOS files
+.DS_Store
+.fseventsd
+.Spotlight-V100
+.Trashes
+
