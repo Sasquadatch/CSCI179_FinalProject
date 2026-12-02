@@ -302,12 +302,15 @@ void _Scene::updateGame() {
                     // Respawn after 2 seconds
                     myEnms[j].respawnTimer = 2.0f;
 
+                    score++;
+                    showScore();
+
                     // Bullet disappears
                     myBlt[i].isLive = false;
                     myBlt[i].actionTrigger = myBlt[i].HIT;
 
-                // Update score
-                mySnd->playSnd("sound/possessed death 3.wav");
+                    // Update score
+                    mySnd->playSnd("sound/possessed death 3.wav");
 
                     score++;
                     showScore();
