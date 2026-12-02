@@ -13,11 +13,12 @@
 #include<_Sounds.h>
 #include<_GameState.h>
 #include<_FallingObj.h>
-#include<_LoadShdr.h>
+#include<_Enemy.h>
 
 #define numObjs 14
 #define numObjTypes 3
 #define numBlt 20
+#define numEnms 5
 
 using namespace std;
 
@@ -35,11 +36,11 @@ class _Scene
 		_Sounds* mySnd = new _Sounds();
 		_TexLdr* groundTex = new _TexLdr();
 		_GameState* stateMngr = new _GameState();
-		_LoadShdr* myShdr = new _LoadShdr();
 
 		_ModelLoader* objMdls[numObjTypes];	//one model per object type
 		_FallingObj myObjs[numObjs];
 		_Bullets myBlt[numBlt];
+		_Enemy myEnms[numEnms];
 		GLUquadric* quadric = nullptr;
 
 		float dimX, dimY;
@@ -67,10 +68,6 @@ class _Scene
 		void mseMap(int, int);	//x, y
 		vec3 mse;
 
-		GLint viewPort[4];
-		GLdouble mdlViewMat[16];
-		GLdouble projViewMat[16];
-
 		void newGame();	//reset player, objects and score
 		void updateGame();	//movement, falling objects, bullets, collisions
 		void drawGame();	//render the 3D world
@@ -79,8 +76,6 @@ class _Scene
 		void showScore();	//score on the window title
 
 		static float deltaT;
-		float a = 0.0;
-		int h = 1;
 	private:
 		HWND hWndCopy = NULL;
 		POINT mseCenter;	//window center in client coordinates

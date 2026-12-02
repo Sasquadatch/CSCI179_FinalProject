@@ -85,15 +85,25 @@ GLint _Scene::initGL() {
         musicOn = true;
     }
 
+    // Initialize enemies
+    for (int i = 0; i < numEnms; i++) {
+
+        myEnms[i].initEnms(
+            "img/StandardEnemy/IMP-Idle-walk1.png",
+            "img/StandardEnemy/IMP-walk2.png",
+            "img/StandardEnemy/IMP-walk3.png"
+        );
+
+        myEnms[i].active = true;
+
+        myEnms[i].siz.x = 2.0f;
+        myEnms[i].siz.y = 2.0f;
+        myEnms[i].siz.z = 1.0f;
+    }
+
     newGame();
 
     cout << "initGL done" << endl;
-
-    GLint viewPort[4];
-    GLdouble mdlViewMat[16];
-    GLdouble projViewMat[16];
-
-    myShdr->initShdr("shdr/v.vs", "shdr/f.fs");
 
     return TRUE;
 }
@@ -114,10 +124,6 @@ void _Scene::reSize(GLint width, GLint height) {
 
     dimX = width;   //window size, used to map mouse clicks on the menus
     dimY = height;
-
-    glGetDoublev(GL_MODELVIEW_MATRIX, mdlViewMat);
-    glGetDoublev(GL_PROJECTION_MATRIX, projViewMat);
-    glGetIntegerv(GL_VIEWPORT, viewPort);
 }
 
 void _Scene::drawScene() {
@@ -152,6 +158,36 @@ void _Scene::newGame() {
     for (int i = 0; i < numObjs; i++) myObjs[i].spawn(dropRange, groundY + 15, skyTop - 5, numObjTypes);
     for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
 
+    
+    // the spawning enemies
+    myEnms[0].pos.x = -4.0f;
+    myEnms[0].pos.y = groundY;
+    myEnms[0].pos.z = -8.0f;
+
+    myEnms[1].pos.x = 0.0f;
+    myEnms[1].pos.y = groundY;
+    myEnms[1].pos.z = -12.0f;
+
+    myEnms[2].pos.x = 4.0f;
+    myEnms[2].pos.y = groundY;
+    myEnms[2].pos.z = -8.0f;
+
+    myEnms[3].pos.x = -6.0f;
+    myEnms[3].pos.y = groundY;
+    myEnms[3].pos.z = -15.0f;
+
+    myEnms[4].pos.x = 6.0f;
+    myEnms[4].pos.y = groundY;
+    myEnms[4].pos.z = -15.0f;
+
+    for (int i = 0; i < numEnms; i++) {
+        myEnms[i].active = true;
+        myEnms[i].actionTrigger = _Enemy::RUNL;
+        myEnms[i].currentFrame = 1;
+        myEnms[i].animTimer = 0;
+        myEnms[i].respawnTimer = 0.0f;
+    }
+
     showScore();
 }
 
@@ -184,6 +220,102 @@ void _Scene::updateGame() {
                 showScore();
                 break;
             }
+        }
+
+        if (!myBlt[i].isLive) continue;
+
+        for (int j = 0; j < numEnms; j++) {
+
+            if (!myEnms[j].active) continue;
+
+            // Enemy collision center (middle of sprite)
+            vec3 enemyCenter = myEnms[j].pos;
+            enemyCenter.y += myEnms[j].siz.y * 0.5f;
+
+            if (chkColl->isSphereCollison(
+                myBlt[i].pos,
+                enemyCenter,
+                0.2f,
+                0.8f,
+                0.0f)) {
+
+                // Enemy disappears
+                myEnms[j].active = false;
+
+                // Respawn after 2 seconds
+                myEnms[j].respawnTimer = 2.0f;
+
+                // Bullet disappears
+                myBlt[i].isLive = false;
+                myBlt[i].actionTrigger = myBlt[i].HIT;
+
+                // Update score
+                mySnd->playSnd("sound/bell.mp3");
+
+                score++;
+                showScore();
+
+                break;
+            }
+        }
+    }
+
+    float enemySpeed = 3.0f + (score * 0.2f);
+
+    if (enemySpeed > 10.0f)
+        enemySpeed = 10.0f;
+
+    // Update and respawn enemies
+    for (int i = 0; i < numEnms; i++) {
+
+        // Check if enemy is dead
+        if (!myEnms[i].active) {
+
+            myEnms[i].respawnTimer -= _Scene::deltaT;
+
+            // Respawn when timer reaches zero
+            if (myEnms[i].respawnTimer <= 0.0f) {
+
+                float angle =
+                    (float)(rand() % 628) / 100.0f;
+
+                float distance =
+                    15.0f + (float)(rand() % 1000) / 100.0f;
+
+                // Spawn around the player
+                myEnms[i].pos.x =
+                    myCam->eye.x + cos(angle) * distance;
+
+                myEnms[i].pos.z =
+                    myCam->eye.z + sin(angle) * distance;
+
+                myEnms[i].pos.y = groundY;
+
+                // Keep enemy inside the world
+                if (myEnms[i].pos.x > walkRange)
+                    myEnms[i].pos.x = walkRange;
+
+                if (myEnms[i].pos.x < -walkRange)
+                    myEnms[i].pos.x = -walkRange;
+
+                if (myEnms[i].pos.z > walkRange)
+                    myEnms[i].pos.z = walkRange;
+
+                if (myEnms[i].pos.z < -walkRange)
+                    myEnms[i].pos.z = -walkRange;
+
+                // Activate enemy
+                myEnms[i].active = true;
+                myEnms[i].actionTrigger = _Enemy::RUNL;
+
+                myEnms[i].currentFrame = 1;
+                myEnms[i].animTimer = 0.0f;
+            }
+        }
+
+        // Move enemy toward player
+        if (myEnms[i].active) {
+            myEnms[i].update(deltaT, myCam->eye, myCam->des, enemySpeed);
         }
     }
 }
@@ -225,25 +357,11 @@ void _Scene::drawGame() {
     glEnable(GL_TEXTURE_2D);
     glEnable(GL_LIGHTING);
 
+    for (int i = 0; i < numEnms; i++) {myEnms[i].drawEnms(deltaT);}
     for (int i = 0; i < numObjs; i++) myObjs[i].drawObj(objMdls[myObjs[i].type]);
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
 
     glDisable(GL_FOG);
-
-    /* demo shader use
-    glUseProgram(myShdr->prog);
-    GLint loc = glGetUniformLocation(myShdr->prog, "scale");
-    if (loc != -1) {
-        glUniform1f(loc, a);
-    }
-        glPushMatrix();
-        //draw player
-        glPopMatrix();
-    glUseProgram(0);
-    (a < 0.1) ? h = 1 : NULL;
-    (a > 5.0) ? h = -1 : NULL;
-    a += 0.05 * h;
-    */
 }
 
 void _Scene::shoot() {
@@ -349,7 +467,9 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 }
 
 void _Scene::mseMap(int x, int y) {
-    
+    GLint viewPort[4];
+    GLdouble mdlViewMat[16];
+    GLdouble projViewMat[16];
     GLfloat winX, winY, winZ;
 
     glGetDoublev(GL_MODELVIEW_MATRIX, mdlViewMat);

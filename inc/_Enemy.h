@@ -10,9 +10,8 @@ public:
 	_Enemy();
 	~_Enemy();
 
-	void initEnms(const char*, const char*, int);	//mdl path, skin path, actiontrigger
-	void initEnms(const _Anim3D&, int);	//already-loaded model, actiontrigger
-	void update(float, vec3&, vec3&);	//timer, pos, player pos
+	void initEnms(const char*, const char*, const char*);	//mdl path, skin path, actiontrigger
+	void update(float, vec3&, vec3&, float);	//timer, pos, player pos
 	void drawEnms(float);	//timer
 
 	_Anim3D Enms[numberOfEnemyActions];
@@ -24,5 +23,16 @@ public:
 	vec3 siz;	//size of enemy
 	bool active = false;	//aware state
 	int actionTrigger = IDLE;
+
+	// Sprite Animation
+	int currentFrame = 0;
+	float animTimer = 0.0f;
+	float animSpeed = 0.2f;
+
+	// Enemy movement
+	float moveSpeed = 5.0f;
+
+	// Enemy respawn
+	float respawnTimer = 0.0f;
 };
 
