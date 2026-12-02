@@ -67,6 +67,9 @@ class _Scene
 		bool musicOn = false;	//initGL runs again after the F1 toggle
 		float tpTimer = 0;	//> 0 while the exit teleport is counting down
 		float tpDelay = 3.0;	//seconds from pressing the button to the next level
+		float tpSndLead = 1.4;	//teleport.wav starts this long before the level changes (its length)
+		ISound* tpSnd = nullptr;	//playing teleport sound, stopped if the teleport is cancelled
+		void stopTpSnd(bool);	//true = cut it off, false = let it finish
 
 		GLint initGL();
 		void reSize(GLint width, GLint height);

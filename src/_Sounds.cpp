@@ -24,6 +24,10 @@ void _Sounds::playSnd(const char* filename) {
 
 }
 
+ISound* _Sounds::playSndTracked(const char* filename) {
+	return engine->play2D(filename, false, false, true);
+}
+
 void _Sounds::pauseSnd(const char* filename) {
 	engine->play2D(filename, true, false);
 

@@ -32,7 +32,8 @@ void _Level::initLvl() {
 		floorTex[i].loadTex(floorFile[i]);
 		roofTex[i].loadTex(roofFile[i]);
 	}
-	btnTex.loadTex("img/dora.jpg");	//placeholder button art
+	btnOffTex.loadTex("img/lvl/switchoff.png");
+	btnOnTex.loadTex("img/lvl/switchon.png");
 }
 
 bool _Level::readMap(const char* fileName) {
@@ -361,7 +362,8 @@ void _Level::drawBtn() {
 	float rz = -btnNrm.x * btnW / 2.0;
 	float y0 = btnPos.y - btnH / 2.0, y1 = btnPos.y + btnH / 2.0;
 
-	btnTex.texBind();
+	if (tpCharge > 0) btnOnTex.texBind();
+	else btnOffTex.texBind();
 	glColor3f(1.0, 1.0, 1.0);
 	glBegin(GL_QUADS);	//v = 1 at the bottom, same as the walls
 	glTexCoord2f(0, 1); glVertex3f(btnPos.x - rx, y0, btnPos.z - rz);
