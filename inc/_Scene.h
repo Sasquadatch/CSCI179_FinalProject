@@ -65,6 +65,8 @@ class _Scene
 		int score = 0;
 		int lastDieSnd = -1;	//last death sound played, so the same one doesn't repeat twice in a row
 		bool musicOn = false;	//initGL runs again after the F1 toggle
+		float tpTimer = 0;	//> 0 while the exit teleport is counting down
+		float tpDelay = 3.0;	//seconds from pressing the button to the next level
 
 		GLint initGL();
 		void reSize(GLint width, GLint height);
@@ -85,6 +87,8 @@ class _Scene
 		void updateGame();	//movement, falling objects, bullets, collisions
 		void drawGame();	//render the 3D world
 		void shoot();	//fire a bullet from the eyes of the player
+		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
+		bool updateTeleport();	//count down, cancel when the player leaves the exit, true if a level was loaded
 		void playDieSnd();	//random enemy death sound
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title

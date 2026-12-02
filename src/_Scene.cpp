@@ -177,6 +177,7 @@ void _Scene::loadLevel(int n) {
     myPly->ammo = 50;       //fresh weapon every level
     myPly->fireTimer = 0;
     for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
+    tpTimer = 0;    //a teleport in progress never carries over
 
     myLvl->loadLvl(n);
 
@@ -267,6 +268,8 @@ void _Scene::updateGame() {
     if (!myLvl->isBlocked(myCam->eye.x, newZ, myPly->radius)) myCam->eye.z = newZ;
     else myCam->velZ = 0;
     myCam->rotateXY();
+
+    if (updateTeleport()) return;   //new level loaded, nothing else to update this frame
 
     if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;
 
@@ -538,6 +541,36 @@ void _Scene::shoot() {
     }
 }
 
+void _Scene::pressBtn() {
+    if (tpTimer > 0) return;    //already teleporting
+    if (!myLvl->onExit(myCam->eye.x, myCam->eye.z)) return;
+    if (!myLvl->facingBtn(myCam->eye, myCam->des)) return;
+
+    tpTimer = tpDelay;
+    myLvl->tpCharge = 0.001;    //exit tile starts pulsing
+    mySnd->playSnd("sound/switch on.wav");
+    mySnd->playSnd("sound/teleport.wav");
+}
+
+bool _Scene::updateTeleport() {
+    if (tpTimer <= 0) return false;
+
+    if (!myLvl->onExit(myCam->eye.x, myCam->eye.z)) {  //stepped off: cancel
+        tpTimer = 0;
+        myLvl->tpCharge = 0;
+        return false;
+    }
+
+    tpTimer -= _Scene::deltaT;
+    myLvl->tpCharge = 1.0 - tpTimer / tpDelay;
+    if (tpTimer > 0) return false;
+
+    mySnd->playSnd("sound/teleport.wav");
+    if (myLvl->lvlNum < numLvls - 1) loadLevel(myLvl->lvlNum + 1);
+    else newGame();     //last level: back to level 1 until the win screen exists (M5)
+    return true;
+}
+
 void _Scene::playDieSnd() {
     int n = rand() % numDieSnds;
     if (n == lastDieSnd) n = (n + 1 + rand() % (numDieSnds - 1)) % numDieSnds;   //never the same one twice in a row
@@ -576,6 +609,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             myKbMs->wparam = wParam;
             myKbMs->keyDown();
             if (prevState == PLAYING && wParam >= '1' && wParam <= '3') loadLevel(wParam - '1');   //level select (debug)
+            if (prevState == PLAYING && wParam == 'F' && !(lParam & 0x40000000)) pressBtn();   //exit button
             if (prevState == PLAYING && wParam == 'R' && !(lParam & 0x40000000)) {   //roof on/off (prototype)
                 myLvl->roofOn = !myLvl->roofOn;
                 myLvl->buildList();

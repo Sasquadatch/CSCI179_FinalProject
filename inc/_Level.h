@@ -23,6 +23,16 @@ public:
 	bool roofOn = true;	//prototype: ceiling over every floor cell, R toggles it
 	float roofShade = 0.6;	//roof is darker than the walls so it reads as a ceiling
 
+	//exit button: on the wall next to the X tile, F while standing on X starts the teleport
+	bool hasBtn = false;	//false if no wall touches the exit tile
+	vec3 btnPos;	//center of the button on the wall face
+	vec3 btnNrm;	//points from the wall into the exit cell (x/z only)
+	float btnW = 1.6;	//button size
+	float btnH = 1.6;
+	float btnY = 2.0;	//height of the button center, about eye level
+	float tpCharge = 0;	//0..1 teleport progress, set by _Scene, drawn on the exit tile
+	_TexLdr btnTex;
+
 	_TexLdr wallTex[numLvls];
 	_TexLdr floorTex[numLvls];
 	_TexLdr roofTex[numLvls];
@@ -33,6 +43,10 @@ public:
 	void chkLvl();	//print warnings for broken maps
 	void floodFill(int, int);	//col, row -> dist
 	void buildList();
+	void findBtn();	//put the button on a wall next to X
+	void drawBtn();
+	bool onExit(float, float);	//x, z is on the exit tile
+	bool facingBtn(vec3, vec3);	//eye, look point: looking at the button's wall
 	void drawLvl();
 
 	char cellAt(float, float);	//x, z -> map char ('#' if outside)

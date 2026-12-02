@@ -32,6 +32,7 @@ void _Level::initLvl() {
 		floorTex[i].loadTex(floorFile[i]);
 		roofTex[i].loadTex(roofFile[i]);
 	}
+	btnTex.loadTex("img/dora.jpg");	//placeholder button art
 }
 
 bool _Level::readMap(const char* fileName) {
@@ -71,6 +72,7 @@ bool _Level::readMap(const char* fileName) {
 void _Level::loadLvl(int n) {
 	lvlNum = n;
 	exitOpen = false;
+	tpCharge = 0;
 
 	if (!readMap(lvlFile[n])) {	//keep running on a small room
 		MessageBox(NULL, lvlFile[n], "LEVEL LOADER ERROR", MB_OK | MB_ICONSTOP | MB_TOPMOST | MB_SETFOREGROUND);
@@ -82,6 +84,7 @@ void _Level::loadLvl(int n) {
 	}
 
 	chkLvl();
+	findBtn();
 	buildList();
 }
 
@@ -299,7 +302,11 @@ void _Level::drawLvl() {
 			float x0 = c * cellSz, x1 = x0 + cellSz;
 			float z0 = r * cellSz, z1 = z0 + cellSz;
 
-			if (exitOpen) glColor3f(0.0, 1.0, 0.0);
+			if (tpCharge > 0) {	//teleporting: pulse toward cyan, faster as it charges
+				float p = 0.5 + 0.5 * sin(tpCharge * tpCharge * 40.0);
+				glColor3f(0.0, 0.5 + 0.5 * p, p);
+			}
+			else if (exitOpen) glColor3f(0.0, 1.0, 0.0);
 			else glColor3f(1.0, 0.0, 0.0);
 
 			glBegin(GL_QUADS);
@@ -312,6 +319,67 @@ void _Level::drawLvl() {
 	}
 	glEnable(GL_TEXTURE_2D);
 
+	drawBtn();
+
 	glColor3f(1.0, 1.0, 1.0);
 	glEnable(GL_LIGHTING);
+}
+
+void _Level::findBtn() {	//first wall found next to X: north, south, west, east
+	const int dc[4] = {0, 0, -1, 1};
+	const int dr[4] = {-1, 1, 0, 0};
+	hasBtn = false;
+
+	for (int r = 0; r < mapH && !hasBtn; r++) {
+		for (int c = 0; c < mapW && !hasBtn; c++) {
+			if (map[r][c] != 'X') continue;
+
+			for (int k = 0; k < 4; k++) {
+				int wc = c + dc[k], wr = r + dr[k];
+				if (wc < 0 || wc >= mapW || wr < 0 || wr >= mapH || map[wr][wc] != '#') continue;
+
+				vec3 p = cellPos(c, r);	//exit cell center, moved to the shared edge
+				btnNrm.x = (float)-dc[k];
+				btnNrm.y = 0;
+				btnNrm.z = (float)-dr[k];
+				btnPos.x = p.x - btnNrm.x * (cellSz / 2.0 - 0.02);	//just off the wall so it doesn't z-fight
+				btnPos.y = btnY;
+				btnPos.z = p.z - btnNrm.z * (cellSz / 2.0 - 0.02);
+				hasBtn = true;
+				break;
+			}
+			if (!hasBtn) cout << "Level " << lvlNum + 1 << ": no wall next to the exit, no button placed" << endl;
+		}
+	}
+}
+
+void _Level::drawBtn() {
+	if (!hasBtn) return;
+
+	//right of a viewer facing the wall: (-nrm) x up
+	float rx = btnNrm.z * btnW / 2.0;
+	float rz = -btnNrm.x * btnW / 2.0;
+	float y0 = btnPos.y - btnH / 2.0, y1 = btnPos.y + btnH / 2.0;
+
+	btnTex.texBind();
+	glColor3f(1.0, 1.0, 1.0);
+	glBegin(GL_QUADS);	//v = 1 at the bottom, same as the walls
+	glTexCoord2f(0, 1); glVertex3f(btnPos.x - rx, y0, btnPos.z - rz);
+	glTexCoord2f(1, 1); glVertex3f(btnPos.x + rx, y0, btnPos.z + rz);
+	glTexCoord2f(1, 0); glVertex3f(btnPos.x + rx, y1, btnPos.z + rz);
+	glTexCoord2f(0, 0); glVertex3f(btnPos.x - rx, y1, btnPos.z - rz);
+	glEnd();
+}
+
+bool _Level::onExit(float x, float z) {
+	return (cellAt(x, z) == 'X');
+}
+
+bool _Level::facingBtn(vec3 eye, vec3 look) {	//look direction within about 60 degrees of the wall
+	if (!hasBtn) return false;
+	float dx = look.x - eye.x;
+	float dz = look.z - eye.z;
+	float len = sqrt(dx * dx + dz * dz);
+	if (len < 0.001) return false;	//looking straight up or down
+	return ((-dx * btnNrm.x - dz * btnNrm.z) / len > 0.5);
 }
