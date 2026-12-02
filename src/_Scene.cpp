@@ -118,7 +118,7 @@ GLint _Scene::initGL() {
 
         myEnmsSlow[i].active = true;
 
-        myEnmsSlow[i].siz.x = 3.0f;
+        myEnmsSlow[i].siz.x = 2.25f;    //24 of 32 drawn rows: keeps the pixels square at 3 high
         myEnmsSlow[i].siz.y = 3.0f;
         myEnmsSlow[i].siz.z = 1.0f;
 
@@ -215,13 +215,15 @@ void _Scene::loadLevel(int n) {
         myEnms[i].respawnTimer = 0.0f;
     }
 
-    myEnmsSlow[0].pos.x = -8.0f;
-    myEnmsSlow[0].pos.y = groundY;
-    myEnmsSlow[0].pos.z = -15.0f;
-
-    myEnmsSlow[1].pos.x = 8.0f;
-    myEnmsSlow[1].pos.y = groundY;
-    myEnmsSlow[1].pos.z = -15.0f;
+    for (int i = 0; i < numEnemySlow; i++) {    //slow enemies start on open floor far from the player
+        slowHome[i] = myLvl->farCell(8);
+        for (int tries = 0; tries < 5 && i > 0; tries++) {     //try not to stack on the previous one
+            if (slowHome[i].x != slowHome[i - 1].x || slowHome[i].z != slowHome[i - 1].z) break;
+            slowHome[i] = myLvl->farCell(8);
+        }
+        slowHome[i].y = groundY;
+        myEnmsSlow[i].pos = slowHome[i];
+    }
 
     for (int i = 0; i < numEnemySlow; i++) {
         myEnmsSlow[i].active = true;
@@ -321,44 +323,39 @@ void _Scene::updateGame() {
                     break;
                 }
             }
-        }
+            if (!myBlt[i].isLive) break;
 
-        if (!myBlt[i].isLive) continue;
+            //slow enemy hits: upright cylinder that matches the visible body
+            for (int j = 0; j < numEnemySlow; j++) {
 
-        for (int j = 0; j < numEnemySlow; j++) {
+                if (!myEnmsSlow[j].active) continue;
 
-            if (!myEnmsSlow[j].active) continue;
+                float dx = myBlt[i].pos.x - myEnmsSlow[j].pos.x;
+                float dz = myBlt[i].pos.z - myEnmsSlow[j].pos.z;
+                float r = myEnmsSlow[j].hitRad + myBlt[i].radius;
+                float h = myBlt[i].pos.y - myEnmsSlow[j].pos.y;
 
-            vec3 enemyCenter = myEnmsSlow[j].pos;
-            enemyCenter.y += myEnmsSlow[j].siz.y * 0.5f;
+                if (dx * dx + dz * dz < r * r && h >= 0 && h <= myEnmsSlow[j].hitH) {
 
-            if (chkColl->isSphereCollison(
-                myBlt[i].pos,
-                enemyCenter,
-                0.2f,
-                1.2f,
-                0.0f)) {
+                    // Remove one health point
+                    myEnmsSlow[j].takeHit();
 
-                // Remove one health point
-                myEnmsSlow[j].takeHit();
+                    // Bullet disappears
+                    myBlt[i].isLive = false;
+                    myBlt[i].actionTrigger = myBlt[i].HIT;
 
-                // Bullet disappears
-                myBlt[i].isLive = false;
-                myBlt[i].actionTrigger = myBlt[i].HIT;
+                    // Only award score when bulky enemy dies
+                    if (!myEnmsSlow[j].active) {
+                        mySnd->playSnd("sound/cacodemon death.wav");
 
-                // Only award score when bulky enemy dies
-                if (!myEnmsSlow[j].active) {
-                    mySnd->playSnd("sound/bell.mp3");
+                        score++;
+                        showScore();
+                    }
 
-                    score++;
-                    showScore();
+                    break;
                 }
-
-                break;
             }
         }
-
-
     }
 
     float enemySpeed = 3.0f + (score * 0.2f);
@@ -431,12 +428,19 @@ void _Scene::updateGame() {
 
             if (myEnmsSlow[i].respawnTimer <= 0) {
 
-                float angle = (float)(rand() % 628) / 100.0f;
-                float distance = 20.0f + (float)(rand() % 1000) / 100.0f;
+                myEnmsSlow[i].pos = slowHome[i];   //fallback: its spawn cell
+                for (int tries = 0; tries < 10; tries++) {     //random point around the player, on open floor
+                    float angle = (float)(rand() % 628) / 100.0f;
+                    float distance = 20.0f + (float)(rand() % 1000) / 100.0f;
 
-                myEnmsSlow[i].pos.x = myCam->eye.x + cos(angle) * distance;
-
-                myEnmsSlow[i].pos.z = myCam->eye.z + sin(angle) * distance;
+                    float x = myCam->eye.x + cos(angle) * distance;
+                    float z = myCam->eye.z + sin(angle) * distance;
+                    if (!myLvl->isBlocked(x, z, myEnmsSlow[i].wallRad)) {
+                        myEnmsSlow[i].pos.x = x;
+                        myEnmsSlow[i].pos.z = z;
+                        break;
+                    }
+                }
 
                 myEnmsSlow[i].pos.y = groundY;
 
@@ -454,7 +458,17 @@ void _Scene::updateGame() {
         }
 
         if (myEnmsSlow[i].active) {
+            float ox = myEnmsSlow[i].pos.x;
+            float oz = myEnmsSlow[i].pos.z;
             myEnmsSlow[i].update(deltaT, myCam->eye, myCam->des, bulkySpeed);
+            float nx = myEnmsSlow[i].pos.x;
+            float nz = myEnmsSlow[i].pos.z;
+            float wr = myEnmsSlow[i].wallRad;
+
+            myEnmsSlow[i].pos.x = ox;   //same wall slide as the player
+            myEnmsSlow[i].pos.z = oz;
+            if (!myLvl->isBlocked(nx, oz, wr)) myEnmsSlow[i].pos.x = nx;
+            if (!myLvl->isBlocked(myEnmsSlow[i].pos.x, nz, wr)) myEnmsSlow[i].pos.z = nz;
         }
 
     }

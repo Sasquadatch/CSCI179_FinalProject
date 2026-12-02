@@ -114,11 +114,11 @@ void _enemySlow::drawEnms(float)
 
     glBegin(GL_QUADS);
 
-    // Vertically flipped texture coordinates
-    glTexCoord2f(0, 1);
+    // Vertically flipped texture coordinates, bottom stops at texV (no empty rows under the feet)
+    glTexCoord2f(0, texV);
     glVertex3f(-0.5f, 0, 0);
 
-    glTexCoord2f(1, 1);
+    glTexCoord2f(1, texV);
     glVertex3f(0.5f, 0, 0);
 
     glTexCoord2f(1, 0);

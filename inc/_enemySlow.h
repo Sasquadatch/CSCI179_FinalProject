@@ -21,6 +21,12 @@ class _enemySlow
 	vec3 pos;	//enemy pos
 	vec3 siz;	//size of enemy
 
+	// Sprite and hitbox fit (CyberSkull art fills the top 32 of 48 rows, 13 px wide)
+	float texV = 32.0f / 48.0f;	//part of the image drawn, cuts the empty rows under the feet
+	float hitRad = 0.7f;	//body half width for bullets, matches the visible art
+	float hitH = 2.8f;	//body height for bullets
+	float wallRad = 0.7f;	//wall collision radius
+
 	bool active = false;	//aware state
 	int actionTrigger = IDLE;
 

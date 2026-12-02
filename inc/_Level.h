@@ -40,4 +40,5 @@ public:
 	bool isBlocked(float, float, float);	//x, z, radius
 	bool hasLOS(vec3, vec3);	//clear line between two points
 	vec3 cellPos(int, int);	//col, row -> center of the cell on the floor
+	vec3 farCell(int);	//random open floor cell at least n steps from P (farthest cell if none)
 };

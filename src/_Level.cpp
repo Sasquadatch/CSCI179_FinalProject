@@ -176,6 +176,29 @@ vec3 _Level::cellPos(int c, int r) {
 	return p;
 }
 
+vec3 _Level::farCell(int minSteps) {	//uses dist from P, filled by chkLvl when the level loads
+	int count = 0, bestC = -1, bestR = -1, bestD = -1;
+	for (int r = 0; r < mapH; r++) {
+		for (int c = 0; c < mapW; c++) {
+			if (map[r][c] != '.' || dist[r][c] < 0) continue;
+			if (dist[r][c] >= minSteps) count++;
+			if (dist[r][c] > bestD) { bestD = dist[r][c]; bestC = c; bestR = r; }
+		}
+	}
+
+	if (count > 0) {	//pick the k-th far cell
+		int k = rand() % count;
+		for (int r = 0; r < mapH; r++) {
+			for (int c = 0; c < mapW; c++) {
+				if (map[r][c] != '.' || dist[r][c] < minSteps) continue;
+				if (k-- == 0) return cellPos(c, r);
+			}
+		}
+	}
+	if (bestC >= 0) return cellPos(bestC, bestR);
+	return cellPos(1, 1);	//no open cell at all
+}
+
 void _Level::buildList() {
 	const float* t = lvlTint[lvlNum];
 

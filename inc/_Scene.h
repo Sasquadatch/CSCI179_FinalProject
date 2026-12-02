@@ -49,6 +49,7 @@ class _Scene
 		_Bullets myBlt[numBlt];
 		_Enemy myEnms[numEnms];
 		_enemySlow myEnmsSlow[numEnemySlow];
+		vec3 slowHome[numEnemySlow];	//spawn cell of each slow enemy in the current level
 		vec3 enmHome[numEnms];	//spawn cell of each enemy in the current level
 		int enmCount = 0;	//enemies placed by the current level
 		GLUquadric* quadric = nullptr;
