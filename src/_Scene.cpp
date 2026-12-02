@@ -255,7 +255,9 @@ void _Scene::updateGame() {
     myCam->eye.x = oldX;    //undo, then apply each axis only if it is free
     myCam->eye.z = oldZ;
     if (!myLvl->isBlocked(newX, oldZ, myPly->radius)) myCam->eye.x = newX;
+    else myCam->velX = 0;   //wall eats the momentum on that axis
     if (!myLvl->isBlocked(myCam->eye.x, newZ, myPly->radius)) myCam->eye.z = newZ;
+    else myCam->velZ = 0;
     myCam->rotateXY();
 
     if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;

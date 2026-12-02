@@ -33,6 +33,10 @@ public:
 	float bobRate = 11.0;	//cycle speed walking, about 0.57 s per bob like Doom
 	float bobRateSprint = 14.0;	//cycle speed sprinting
 
+	float velX = 0, velZ = 0;	//horizontal momentum, units per second
+	float accelFric = 0.70;	//per-tic carry-over while keys are held (lower = snappier start)
+	float stopFric = 0.90625;	//per-tic carry-over after release, Doom's FRICTION (0xE800/0x10000)
+
 	void camInit();
 	void camReset();
 
@@ -40,6 +44,7 @@ public:
 	void rotateUD();
 	void MvFdBd(float dir);
 	void MvLtRt(float dir);
+	void slide(float deltaT, float fwd, float side);	//keys -> velocity -> eye, Doom style glide
 	void jump();
 	void updateHeight(float deltaT, bool moving);	//jump, gravity and head bob
 

@@ -74,18 +74,18 @@ void _KbMs::keyPressed(_SkyBx* sky) {
 }
 
 void _KbMs::keyPressed(_Camera* cam, float deltaT) {
-	bool moving = keyHeld[0x57] || keyHeld[0x53] || keyHeld[65] || keyHeld[68];
+	bool keysMove = keyHeld[0x57] || keyHeld[0x53] || keyHeld[65] || keyHeld[68];
 
-	cam->isSprinting = keyHeld[VK_SHIFT] && moving;	//shift
+	cam->isSprinting = keyHeld[VK_SHIFT] && keysMove;	//shift
 	cam->step = cam->walkSpeed * (cam->isSprinting ? cam->sprintMult : 1.0f);
 
-	if (keyHeld[0x57]) cam->MvFdBd(deltaT);	//w
-	if (keyHeld[0x53]) cam->MvFdBd(-deltaT);	//s
-	if (keyHeld[65]) cam->MvLtRt(-deltaT);	//a
-	if (keyHeld[68]) cam->MvLtRt(deltaT);	//d
+	float fwd = (float)keyHeld[0x57] - (float)keyHeld[0x53];	//w - s
+	float side = (float)keyHeld[68] - (float)keyHeld[65];	//d - a
+	cam->slide(deltaT, fwd, side);	//momentum: keeps gliding a little after release
 
 	if (keyHeld[VK_SPACE]) cam->jump();	//space
 
+	bool moving = (cam->velX * cam->velX + cam->velZ * cam->velZ) > 1.0;	//bob fades with the glide
 	cam->updateHeight(deltaT, moving);
 
 	if (keyHeld[VK_LEFT]) cam->rot.x -= 90.0 * deltaT;
