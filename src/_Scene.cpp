@@ -497,7 +497,7 @@ void _Scene::shoot() {
 
         myBlt[i].fire(src, dir);
         myPly->ammo--;
-        myPly->fireTimer = 0.25;
+        myPly->fireTimer = 0.2;
         showScore();
         break;
     }
