@@ -19,10 +19,13 @@ public:
 	int dist[maxH][maxW];	//steps from the flood fill start, -1 = unreachable
 	int lvlNum = 0;	//0..numLvls-1
 	bool exitOpen = false;	//true when all enemies are dead
-	GLuint lvlList = 0;	//display list: floor and walls
+	GLuint lvlList = 0;	//display list: floor, walls and roof
+	bool roofOn = true;	//prototype: ceiling over every floor cell, R toggles it
+	float roofShade = 0.6;	//roof is darker than the walls so it reads as a ceiling
 
 	_TexLdr wallTex[numLvls];
 	_TexLdr floorTex[numLvls];
+	_TexLdr roofTex[numLvls];
 
 	void initLvl();	//load textures
 	void loadLvl(int);	//read map n, check it, build the display list

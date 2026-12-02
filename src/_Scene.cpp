@@ -462,15 +462,27 @@ void _Scene::drawGame() {
     const float sunPos[4] = {0.3f, 1.0f, 0.4f, 0.0f};   //sun fixed in the world
     glLightfv(GL_LIGHT0, GL_POSITION, sunPos);
 
-    mySky->pos.x = myCam->eye.x;    //sky follows the camera
-    mySky->pos.z = myCam->eye.z;
-    glDepthMask(GL_FALSE);
-    mySky->drawBox();
-    glDepthMask(GL_TRUE);
+    if (myLvl->roofOn) {    //indoors: dark fog fades far corridors to black, like Doom's light falloff
+        const float darkCol[4] = {0.02f, 0.02f, 0.03f, 1.0f};
+        glFogfv(GL_FOG_COLOR, darkCol);
+        glFogf(GL_FOG_START, 20.0f);
+        glFogf(GL_FOG_END, 90.0f);
+    } else {    //open sky: the original haze
+        const float fogCol[4] = {0.65f, 0.75f, 0.85f, 1.0f};
+        glFogfv(GL_FOG_COLOR, fogCol);
+        glFogf(GL_FOG_START, 40.0f);
+        glFogf(GL_FOG_END, 170.0f);
+
+        mySky->pos.x = myCam->eye.x;    //sky follows the camera
+        mySky->pos.z = myCam->eye.z;
+        glDepthMask(GL_FALSE);
+        mySky->drawBox();
+        glDepthMask(GL_TRUE);
+    }
 
     glEnable(GL_FOG);
 
-    myLvl->drawLvl();   //floor, walls and exit tile
+    myLvl->drawLvl();   //floor, walls, roof and exit tile
 
     for (int i = 0; i < numEnms; i++) {myEnms[i].drawEnms(deltaT);}
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
@@ -534,6 +546,10 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             myKbMs->wparam = wParam;
             myKbMs->keyDown();
             if (prevState == PLAYING && wParam >= '1' && wParam <= '3') loadLevel(wParam - '1');   //level select (debug)
+            if (prevState == PLAYING && wParam == 'R' && !(lParam & 0x40000000)) {   //roof on/off (prototype)
+                myLvl->roofOn = !myLvl->roofOn;
+                myLvl->buildList();
+            }
             if (!(lParam & 0x40000000))     //held key repeat must not flip the menus back and forth
                 stateMngr->processInput(uMsg, wParam, mseX, mseY, dimX, dimY);
             break;

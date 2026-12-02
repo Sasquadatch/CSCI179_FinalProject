@@ -4,6 +4,7 @@
 const char* lvlFile[numLvls] = {"lvl/level1.txt", "lvl/level2.txt", "lvl/level3.txt"};
 const char* wallFile[numLvls] = {"img/lvl/wall1.jpg", "img/lvl/wall2.jpg", "img/lvl/wall3.jpg"};	//brick, metal, rock
 const char* floorFile[numLvls] = {"img/lvl/floor1.jpg", "img/lvl/floor2.jpg", "img/lvl/floor3.jpg"};	//stone slabs, concrete tiles, dark brick
+const char* roofFile[numLvls] = {"img/lvl/roof1.jpg", "img/lvl/roof2.jpg", "img/lvl/roof3.jpg"};	//wood logs, riveted metal, concrete planks
 const float lvlTint[numLvls][3] = {
 	{1.0, 1.0, 1.0},
 	{0.7, 0.8, 1.0},	//cold blue
@@ -29,6 +30,7 @@ void _Level::initLvl() {
 	for (int i = 0; i < numLvls; i++) {
 		wallTex[i].loadTex(wallFile[i]);
 		floorTex[i].loadTex(floorFile[i]);
+		roofTex[i].loadTex(roofFile[i]);
 	}
 }
 
@@ -239,6 +241,25 @@ void _Level::buildList() {
 		}
 	}
 	glEnd();
+
+	//roof: one quad per walkable cell at the top of the walls
+	if (roofOn) {
+		roofTex[lvlNum].texBind();
+		glColor3f(t[0] * roofShade, t[1] * roofShade, t[2] * roofShade);
+		glBegin(GL_QUADS);
+		for (int r = 0; r < mapH; r++) {
+			for (int c = 0; c < mapW; c++) {
+				if (map[r][c] == '#') continue;
+				float x0 = c * cellSz, x1 = x0 + cellSz;
+				float z0 = r * cellSz, z1 = z0 + cellSz;
+				glTexCoord2f(0, 0); glVertex3f(x0, wallH, z0);
+				glTexCoord2f(0, 1); glVertex3f(x0, wallH, z1);
+				glTexCoord2f(1, 1); glVertex3f(x1, wallH, z1);
+				glTexCoord2f(1, 0); glVertex3f(x1, wallH, z0);
+			}
+		}
+		glEnd();
+	}
 
 	glEndList();
 }
