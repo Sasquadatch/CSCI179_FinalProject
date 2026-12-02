@@ -21,14 +21,12 @@ _GameState::~_GameState() {
 
 void _GameState::initState() {
 	//load all images
-	landingPage->initPanel("img/asset/LandingPage.jpg");
-	mainMenu->initPanel("img/asset/MainMenu.jpg");
-	helpMenu->initPanel("img/asset/HelpMenu.jpg");
-	popupMenu->initPanel("img/asset/PopupMenu.jpg");
+	landingPage->initPanel("img/asset/landing.png");
+	mainMenu->initPanel("img/asset/menu.png");
+	helpMenu->initPanel("img/asset/help.png");
 
-	btnNewGame->initPanel("img/asset/StartButton.jpg");
-	btnHelp->initPanel("img/asset/HelpButton.jpg");
-	btnExit->initPanel("img/asset/ExitButton.jpg");
+	popupMenu->initPanel("img/asset/popup.png");
+
 	btnResume->initPanel("img/asset/ResumeGame.jpg");
 	btnExitPopup->initPanel("img/asset/ExitButton.jpg");
 
@@ -46,12 +44,16 @@ void _GameState::initState() {
 	popupMenu->pos = {0, 0, zPopup};	popupMenu->scl = {0.6f, 0.6f, 1.0f};
 
 	//main menu
-	float menuBtn = 0.2f;
-	float menuRowY = -0.5f;
-	btnNewGame->pos = {-0.5f, menuRowY, zMainMenu + 0.1f};	btnNewGame->scl = {menuBtn, menuBtn, 1.0f};
-	btnHelp->pos = {0.0f, menuRowY, zMainMenu + 0.1f};	btnHelp->scl = {menuBtn, menuBtn, 1.0f};
-	btnExit->pos = {0.5f, menuRowY, zMainMenu + 0.1f};	btnExit->scl = {menuBtn, menuBtn, 1.0f};
+	float menuRowY = -0.556f;
 
+	btnNewGame->pos = { -0.636f, menuRowY, zMainMenu + 0.1f };
+	btnNewGame->scl = { 0.216f, 0.244f, 1.0f };
+
+	btnHelp->pos = { -0.006f, menuRowY, zMainMenu + 0.1f };
+	btnHelp->scl = { 0.216f, 0.244f, 1.0f };
+
+	btnExit->pos = { 0.614f, menuRowY, zMainMenu + 0.1f };
+	btnExit->scl = { 0.176f, 0.269f, 1.0f };
 	//popup menu
 	float popupBtn = 0.15f;
 	btnResume->pos = {-0.25f, -0.2f, zPopup + 0.1f};	btnResume->scl = {popupBtn, popupBtn, 1.0f};
@@ -85,9 +87,6 @@ void _GameState::drawState() {
 		break;
 	case MAIN_MENU:
 		mainMenu->drawPanel();
-		btnNewGame->drawPanel();
-		btnHelp->drawPanel();
-		btnExit->drawPanel();
 		break;
 	case HELP_MENU:
 		helpMenu->drawPanel();
