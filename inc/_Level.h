@@ -31,7 +31,8 @@ public:
 	float btnH = 1.6;
 	float btnY = 2.0;	//height of the button center, about eye level
 	float tpCharge = 0;	//0..1 teleport progress, set by _Scene, drawn on the exit tile
-	_TexLdr btnTex;
+	_TexLdr btnOffTex;	//switch before it is pressed
+	_TexLdr btnOnTex;	//switch while the teleport is running
 
 	_TexLdr wallTex[numLvls];
 	_TexLdr floorTex[numLvls];

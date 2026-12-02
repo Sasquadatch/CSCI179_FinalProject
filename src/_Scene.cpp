@@ -178,6 +178,7 @@ void _Scene::loadLevel(int n) {
     myPly->fireTimer = 0;
     for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
     tpTimer = 0;    //a teleport in progress never carries over
+    stopTpSnd(true);
 
     myLvl->loadLvl(n);
 
@@ -549,7 +550,6 @@ void _Scene::pressBtn() {
     tpTimer = tpDelay;
     myLvl->tpCharge = 0.001;    //exit tile starts pulsing
     mySnd->playSnd("sound/switch on.wav");
-    mySnd->playSnd("sound/teleport.wav");
 }
 
 bool _Scene::updateTeleport() {
@@ -558,17 +558,26 @@ bool _Scene::updateTeleport() {
     if (!myLvl->onExit(myCam->eye.x, myCam->eye.z)) {  //stepped off: cancel
         tpTimer = 0;
         myLvl->tpCharge = 0;
+        stopTpSnd(true);
         return false;
     }
 
     tpTimer -= _Scene::deltaT;
     myLvl->tpCharge = 1.0 - tpTimer / tpDelay;
+    if (!tpSnd && tpTimer <= tpSndLead) tpSnd = mySnd->playSndTracked("sound/teleport.wav");   //ends as the level changes
     if (tpTimer > 0) return false;
 
-    mySnd->playSnd("sound/teleport.wav");
+    stopTpSnd(false);   //loadLevel must not cut off the last bit of the sound
     if (myLvl->lvlNum < numLvls - 1) loadLevel(myLvl->lvlNum + 1);
     else newGame();     //last level: back to level 1 until the win screen exists (M5)
     return true;
+}
+
+void _Scene::stopTpSnd(bool cut) {
+    if (!tpSnd) return;
+    if (cut) tpSnd->stop();
+    tpSnd->drop();
+    tpSnd = nullptr;
 }
 
 void _Scene::playDieSnd() {
