@@ -11,6 +11,7 @@ void _Camera::camInit() {
 	jumpH = jumpVel = 0;
 	onGround = true;
 	bobPhase = bobAmount = bobOffset = 0;
+	velX = velZ = 0;	//no leftover slide after a reset
 	rot.x = 0;
 	rot.y = 0;
 	rot.z = 0;
@@ -51,6 +52,26 @@ void _Camera::MvLtRt(float dir) {
 	rotateXY();
 }
 
+void _Camera::slide(float deltaT, float fwd, float side) {
+	//target velocity from the keys: forward = (sin, -cos), right = (cos, sin)
+	float s = sin(rot.x * PI / 180.0);
+	float c = cos(rot.x * PI / 180.0);
+	float tx = (fwd * s + side * c) * step;
+	float tz = (-fwd * c + side * s) * step;
+	bool input = (fwd != 0 || side != 0);
+
+	//ease toward the target, frame rate independent (Doom friction is per 1/35 s tic)
+	float k = pow(input ? accelFric : stopFric, 35.0f * deltaT);
+	velX = tx + (velX - tx) * k;
+	velZ = tz + (velZ - tz) * k;
+
+	if (!input && velX * velX + velZ * velZ < 0.05 * 0.05) velX = velZ = 0;	//come to rest
+
+	eye.x += velX * deltaT;
+	eye.z += velZ * deltaT;
+	rotateXY();
+}
+
 void _Camera::jump() {
 	if (!onGround) return;	//prevent double jump
 	jumpVel = jumpPower;
@@ -75,8 +96,8 @@ void _Camera::updateHeight(float deltaT, bool moving) {
 	if (ease > 1.0f) ease = 1.0f;
 	bobAmount += (target - bobAmount) * ease;
 
-	if (moving && onGround) bobPhase += deltaT * (isSprinting ? 14.0f : 10.0f);
-	float amp = isSprinting ? 0.09f : 0.06f;
+	if (moving && onGround) bobPhase += deltaT * (isSprinting ? bobRateSprint : bobRate);
+	float amp = isSprinting ? bobSprint : bobWalk;
 	bobOffset = bobAmount * amp * sin(bobPhase);
 
 	eye.y = eyeHeight + jumpH + bobOffset;

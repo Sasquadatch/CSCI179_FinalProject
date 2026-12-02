@@ -16,6 +16,7 @@ void _TexLdr::loadTex(const char* fileName) {
 	if (!image) {
 		cout << "Failed to load image file: " << fileName << endl;
 		MessageBox(NULL, fileName, "TEXTURE LOADER ERROR", MB_OK | MB_ICONSTOP | MB_TOPMOST | MB_SETFOREGROUND);
+		return;	//leave the texture empty instead of uploading a null image
 	}
 
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image);

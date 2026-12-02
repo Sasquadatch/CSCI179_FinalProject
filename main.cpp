@@ -356,6 +356,7 @@ int WINAPI WinMain(
 				SwapBuffers(hDC);	    // Swap Buffers (Double Buffering)
 			}
 
+			/* F1 fullscreen toggle disabled: recreating the GL context would reload every enemy model and lose the level display list
 			if (keys[VK_F1])		    // Is F1 Being Pressed?
 			{
 				keys[VK_F1]=FALSE;	    // If So Make Key FALSE
@@ -369,6 +370,7 @@ int WINAPI WinMain(
 					return 0;	        // Quit If Window Was Not Created
 				}
 			}
+			*/
 		}
 	}
 

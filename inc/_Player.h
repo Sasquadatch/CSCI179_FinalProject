@@ -22,5 +22,13 @@ public:
 	vec3 pos;
 	vec3 scale;
 	bool isLive = true;
+
+	float radius = 0.5;	//wall collision
+	int health = 100;
+	int ammo = 50;
+	float fireTimer = 0;	//time until next shot allowed
+	float hurtTimer = 0;	//red flash in the HUD
+
+	void hurt(int);	//damage
 };
 

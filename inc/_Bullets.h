@@ -7,20 +7,21 @@ public:
 	~_Bullets();
 
 	bool isLive = false;
-	float timer = 0;
 	int actionTrigger = 0;
+	float life = 0;	//seconds since fired
+	float maxLife = 1.0;	//range = speed * maxLife = 100 units, raise for bigger maps
+	float speed = 100.0;	//units per second, _Scene substeps the move so it can't skip walls
+	float radius = 0.2;
+	float tail = 3.0;	//tracer length
 
-	vec3 dest;	//target
-	vec3 src;	//origin
 	vec3 pos;
-
-	float t = 0; //increment
-	float speed = 0.6;	//fraction of the path covered per second
+	vec3 dir;	//unit direction
+	col4 headCol;	//tracer colors
+	col4 tailCol;
 
 	enum {IDLE, ACTIVE, HIT};
 
-	void initBlt(vec3);	//fire from the origin towards dest
-	void update(vec3 dPos, float deltaT);
+	void fire(vec3, vec3);	//origin, direction
+	void update(float);	//deltaT
 	void drawBlt();	//tracer
-
 };
