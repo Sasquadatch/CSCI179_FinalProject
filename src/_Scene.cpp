@@ -518,7 +518,7 @@ void _Scene::shoot() {
         myBlt[i].fire(src, dir);
         myPly->ammo--;
         myPly->fireTimer = 0.2;
-        mySnd->playSnd("sounds/shotgun.wav");
+        mySnd->playSnd("sound/shotgun.wav");
         showScore();
         break;
     }
