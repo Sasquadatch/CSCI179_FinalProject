@@ -3,6 +3,12 @@
 
 auto lTime = chrono::steady_clock::now();   //init time
 
+const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at random
+    "sound/possessed death 1.wav",
+    "sound/possessed death 2.wav",
+    "sound/possessed death 3.wav"
+};
+
     _Scene::_Scene(){   //constructor
         mse.x = mse.y = mse.z = 0;
         mseCenter.x = mseCenter.y = 0;
@@ -302,15 +308,12 @@ void _Scene::updateGame() {
                     // Respawn after 2 seconds
                     myEnms[j].respawnTimer = 2.0f;
 
-                    score++;
-                    showScore();
-
                     // Bullet disappears
                     myBlt[i].isLive = false;
                     myBlt[i].actionTrigger = myBlt[i].HIT;
 
                     // Update score
-                    mySnd->playSnd("sound/possessed death 3.wav");
+                    playDieSnd();   //one of three death sounds
 
                     score++;
                     showScore();
@@ -515,9 +518,17 @@ void _Scene::shoot() {
         myBlt[i].fire(src, dir);
         myPly->ammo--;
         myPly->fireTimer = 0.2;
+        mySnd->playSnd("sounds/shotgun.wav")
         showScore();
         break;
     }
+}
+
+void _Scene::playDieSnd() {
+    int n = rand() % numDieSnds;
+    if (n == lastDieSnd) n = (n + 1 + rand() % (numDieSnds - 1)) % numDieSnds;   //never the same one twice in a row
+    lastDieSnd = n;
+    mySnd->playSnd(dieSnd[n]);
 }
 
 void _Scene::centerCursor(HWND hWnd) {
