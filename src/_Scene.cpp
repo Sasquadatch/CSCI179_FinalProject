@@ -168,11 +168,14 @@ void _Scene::drawScene() {
 }
 
 void _Scene::loadLevel(int n) {
+    myPly->ammo = 50;       //fresh weapon every level
+    myPly->fireTimer = 0;
+    for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
+
     myLvl->loadLvl(n);
 
     myCam->camReset();      //eye height, jump and bob back to rest
     for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
-    for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
 
     enmCount = 0;
     for (int r = 0; r < myLvl->mapH; r++) {
@@ -228,20 +231,18 @@ void _Scene::loadLevel(int n) {
     myPly->pos.x = myCam->eye.x;
     myPly->pos.y = groundY;
     myPly->pos.z = myCam->eye.z;
+
+    showScore();
 }
 
 void _Scene::newGame() {
     score = 0;
 
     myPly->health = 100;
-    myPly->ammo = 50;
     myPly->isLive = true;
-    myPly->fireTimer = myPly->hurtTimer = 0;
+    myPly->hurtTimer = 0;
 
-    for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
-
-    loadLevel(0);
-    showScore();
+    loadLevel(0);   //also resets ammo, fire delay and bullets
 }
 
 void _Scene::updateGame() {
@@ -257,10 +258,20 @@ void _Scene::updateGame() {
     if (!myLvl->isBlocked(myCam->eye.x, newZ, myPly->radius)) myCam->eye.z = newZ;
     myCam->rotateXY();
 
+    if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;
+
     for (int i = 0; i < numBlt; i++) {
-        myBlt[i].update(myBlt[i].dest, _Scene::deltaT);
+        myBlt[i].update(_Scene::deltaT);
         if (!myBlt[i].isLive) continue;
 
+        if (myLvl->isWall(myBlt[i].pos.x, myBlt[i].pos.z) ||
+            myBlt[i].pos.y < groundY || myBlt[i].pos.y > wallH) {
+            myBlt[i].isLive = false;    //hit wall, floor, or left over the top of the walls
+            myBlt[i].actionTrigger = myBlt[i].HIT;
+            continue;
+        }
+
+        //enemy hits (sprite enemies until milestone 4)
         for (int j = 0; j < numEnms; j++) {
 
             if (!myEnms[j].active) continue;
@@ -272,7 +283,7 @@ void _Scene::updateGame() {
             if (chkColl->isSphereCollison(
                 myBlt[i].pos,
                 enemyCenter,
-                0.2f,
+                myBlt[i].radius,
                 0.8f,
                 0.0f)) {
 
@@ -461,24 +472,25 @@ void _Scene::drawGame() {
 }
 
 void _Scene::shoot() {
+    if (myPly->fireTimer > 0 || myPly->ammo <= 0) return;
+
     for (int i = 0; i < numBlt; i++) {
         if (myBlt[i].isLive) continue;
 
-        //direction the player is facing
-        vec3 dir;
+        vec3 dir;    //direction the player is facing
         dir.x = (myCam->des.x - myCam->eye.x) / myCam->distance;
         dir.y = (myCam->des.y - myCam->eye.y) / myCam->distance;
         dir.z = (myCam->des.z - myCam->eye.z) / myCam->distance;
 
-        vec3 src;
-        src.x = myCam->eye.x + dir.x;
-        src.y = myCam->eye.y + dir.y - 0.25;
-        src.z = myCam->eye.z + dir.z;
+        vec3 src;    //a little in front of and below the eye
+        src.x = myCam->eye.x + dir.x * 0.5;
+        src.y = myCam->eye.y + dir.y * 0.5 - 0.25;
+        src.z = myCam->eye.z + dir.z * 0.5;
 
-        myBlt[i].dest.x = myCam->eye.x + dir.x * 100.0;
-        myBlt[i].dest.y = myCam->eye.y + dir.y * 100.0;
-        myBlt[i].dest.z = myCam->eye.z + dir.z * 100.0;
-        myBlt[i].initBlt(src);
+        myBlt[i].fire(src, dir);
+        myPly->ammo--;
+        myPly->fireTimer = 0.25;
+        showScore();
         break;
     }
 }
@@ -496,7 +508,9 @@ void _Scene::centerCursor(HWND hWnd) {
 
 void _Scene::showScore() {
     if (!hWndCopy) return;
-    string title = "Doom and Gloom" + to_string(score);
+    string title = "Doom and Gloom | Level " + to_string(myLvl->lvlNum + 1) +
+                   " | Ammo " + to_string(myPly->ammo) +
+                   " | Kills " + to_string(score);
     SetWindowTextA(hWndCopy, title.c_str());
 }
 
