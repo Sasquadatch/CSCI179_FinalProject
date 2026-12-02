@@ -261,49 +261,57 @@ void _Scene::updateGame() {
     if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;
 
     for (int i = 0; i < numBlt; i++) {
-        myBlt[i].update(_Scene::deltaT);
         if (!myBlt[i].isLive) continue;
 
-        if (myLvl->isWall(myBlt[i].pos.x, myBlt[i].pos.z) ||
-            myBlt[i].pos.y < groundY || myBlt[i].pos.y > wallH) {
-            myBlt[i].isLive = false;    //hit wall, floor, or left over the top of the walls
-            myBlt[i].actionTrigger = myBlt[i].HIT;
-            continue;
-        }
+        //move in steps of at most 1 unit so fast bullets can't skip through walls or enemies
+        int steps = (int)(myBlt[i].speed * _Scene::deltaT) + 1;
+        float stepT = _Scene::deltaT / steps;
 
-        //enemy hits (sprite enemies until milestone 4)
-        for (int j = 0; j < numEnms; j++) {
+        for (int s = 0; s < steps && myBlt[i].isLive; s++) {
+            myBlt[i].update(stepT);
+            if (!myBlt[i].isLive) break;
 
-            if (!myEnms[j].active) continue;
-
-            // Enemy collision center (middle of sprite)
-            vec3 enemyCenter = myEnms[j].pos;
-            enemyCenter.y += myEnms[j].siz.y * 0.5f;
-
-            if (chkColl->isSphereCollison(
-                myBlt[i].pos,
-                enemyCenter,
-                myBlt[i].radius,
-                0.8f,
-                0.0f)) {
-
-                // Enemy disappears
-                myEnms[j].active = false;
-
-                // Respawn after 2 seconds
-                myEnms[j].respawnTimer = 2.0f;
-
-                // Bullet disappears
-                myBlt[i].isLive = false;
+            if (myLvl->isWall(myBlt[i].pos.x, myBlt[i].pos.z) ||
+                myBlt[i].pos.y < groundY || myBlt[i].pos.y > wallH) {
+                myBlt[i].isLive = false;    //hit wall, floor, or left over the top of the walls
                 myBlt[i].actionTrigger = myBlt[i].HIT;
-
-                // Update score
-                mySnd->playSnd("sound/bell.mp3");
-
-                score++;
-                showScore();
-
                 break;
+            }
+
+            //enemy hits (sprite enemies until milestone 4)
+            for (int j = 0; j < numEnms; j++) {
+
+                if (!myEnms[j].active) continue;
+
+                // Enemy collision center (middle of sprite)
+                vec3 enemyCenter = myEnms[j].pos;
+                enemyCenter.y += myEnms[j].siz.y * 0.5f;
+
+                if (chkColl->isSphereCollison(
+                    myBlt[i].pos,
+                    enemyCenter,
+                    myBlt[i].radius,
+                    0.8f,
+                    0.0f)) {
+
+                    // Enemy disappears
+                    myEnms[j].active = false;
+
+                    // Respawn after 2 seconds
+                    myEnms[j].respawnTimer = 2.0f;
+
+                    // Bullet disappears
+                    myBlt[i].isLive = false;
+                    myBlt[i].actionTrigger = myBlt[i].HIT;
+
+                    // Update score
+                    mySnd->playSnd("sound/bell.mp3");
+
+                    score++;
+                    showScore();
+
+                    break;
+                }
             }
         }
 

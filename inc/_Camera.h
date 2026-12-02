@@ -28,6 +28,10 @@ public:
 	float bobPhase = 0;	//head bob cycle
 	float bobAmount = 0;	//0 standing still, 1 walking: eases in and out
 	float bobOffset = 0;	//current head offset
+	float bobWalk = 0.18;	//bob height walking (Doom style: strong, about a tenth of eye height)
+	float bobSprint = 0.28;	//bob height sprinting
+	float bobRate = 11.0;	//cycle speed walking, about 0.57 s per bob like Doom
+	float bobRateSprint = 14.0;	//cycle speed sprinting
 
 	void camInit();
 	void camReset();

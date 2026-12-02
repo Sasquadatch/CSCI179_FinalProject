@@ -9,10 +9,10 @@ public:
 	bool isLive = false;
 	int actionTrigger = 0;
 	float life = 0;	//seconds since fired
-	float maxLife = 2.0;	//range = speed * maxLife = 80 units, raise for bigger maps
-	float speed = 40.0;	//units per second
+	float maxLife = 1.0;	//range = speed * maxLife = 100 units, raise for bigger maps
+	float speed = 100.0;	//units per second, _Scene substeps the move so it can't skip walls
 	float radius = 0.2;
-	float tail = 1.5;	//tracer length
+	float tail = 3.0;	//tracer length
 
 	vec3 pos;
 	vec3 dir;	//unit direction

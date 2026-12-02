@@ -75,8 +75,8 @@ void _Camera::updateHeight(float deltaT, bool moving) {
 	if (ease > 1.0f) ease = 1.0f;
 	bobAmount += (target - bobAmount) * ease;
 
-	if (moving && onGround) bobPhase += deltaT * (isSprinting ? 14.0f : 10.0f);
-	float amp = isSprinting ? 0.09f : 0.06f;
+	if (moving && onGround) bobPhase += deltaT * (isSprinting ? bobRateSprint : bobRate);
+	float amp = isSprinting ? bobSprint : bobWalk;
 	bobOffset = bobAmount * amp * sin(bobPhase);
 
 	eye.y = eyeHeight + jumpH + bobOffset;
