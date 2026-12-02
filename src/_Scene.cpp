@@ -84,7 +84,7 @@ GLint _Scene::initGL() {
     cout << "objects loaded" << endl;
 
     if (!musicOn) {
-        mySnd->playMusic("sound/elevator.mp3");
+        mySnd->playMusic("sound/E1M1.mp3");
         musicOn = true;
     }
 
@@ -306,8 +306,8 @@ void _Scene::updateGame() {
                     myBlt[i].isLive = false;
                     myBlt[i].actionTrigger = myBlt[i].HIT;
 
-                    // Update score
-                    mySnd->playSnd("sound/bell.mp3");
+                // Update score
+                mySnd->playSnd("sound/possessed death 3.wav");
 
                     score++;
                     showScore();
