@@ -81,7 +81,7 @@ GLint _Scene::initGL() {
     cout << "objects loaded" << endl;
 
     if (!musicOn) {
-        mySnd->playMusic("sound/E1M1.mp3");
+        mySnd->playMusic("sound/elevator.mp3");
         musicOn = true;
     }
 
@@ -99,6 +99,20 @@ GLint _Scene::initGL() {
         myEnms[i].siz.x = 2.0f;
         myEnms[i].siz.y = 2.0f;
         myEnms[i].siz.z = 1.0f;
+    }
+
+    for (int i = 0; i < numEnemySlow; i++) {
+        myEnmsSlow[i].initEnms(
+            "img/SlowEnemy/CyberSkull-IDLE-Walk1.png",
+            "img/SlowEnemy/CyberSkull-Walk2.png"
+        );
+
+        myEnmsSlow[i].active = true;
+
+        myEnmsSlow[i].siz.x = 3.0f;
+        myEnmsSlow[i].siz.y = 3.0f;
+        myEnmsSlow[i].siz.z = 1.0f;
+
     }
 
     newGame();
@@ -180,12 +194,27 @@ void _Scene::newGame() {
     myEnms[4].pos.y = groundY;
     myEnms[4].pos.z = -15.0f;
 
+    myEnmsSlow[0].pos.x = -8.0f;
+    myEnmsSlow[0].pos.y = groundY;
+    myEnmsSlow[0].pos.z = -15.0f;
+
+    myEnmsSlow[1].pos.x = 8.0f;
+    myEnmsSlow[1].pos.y = groundY;
+    myEnmsSlow[1].pos.z = -15.0f;
+
     for (int i = 0; i < numEnms; i++) {
         myEnms[i].active = true;
         myEnms[i].actionTrigger = _Enemy::RUNL;
         myEnms[i].currentFrame = 1;
         myEnms[i].animTimer = 0;
         myEnms[i].respawnTimer = 0.0f;
+    }
+
+    for (int i = 0; i < numEnemySlow; i++) {
+        myEnmsSlow[i].active = true;
+        myEnmsSlow[i].health = 3;
+        myEnmsSlow[i].respawnTimer = 0;
+        myEnmsSlow[i].currentFrame = 0;
     }
 
     showScore();
@@ -250,7 +279,7 @@ void _Scene::updateGame() {
                 myBlt[i].actionTrigger = myBlt[i].HIT;
 
                 // Update score
-                mySnd->playSnd("sound/possessed death 3.wav");
+                mySnd->playSnd("sound/bell.mp3");
 
                 score++;
                 showScore();
@@ -258,6 +287,43 @@ void _Scene::updateGame() {
                 break;
             }
         }
+
+        if (!myBlt[i].isLive) continue;
+
+        for (int j = 0; j < numEnemySlow; j++) {
+
+            if (!myEnmsSlow[j].active) continue;
+
+            vec3 enemyCenter = myEnmsSlow[j].pos;
+            enemyCenter.y += myEnmsSlow[j].siz.y * 0.5f;
+
+            if (chkColl->isSphereCollison(
+                myBlt[i].pos,
+                enemyCenter,
+                0.2f,
+                1.2f,
+                0.0f)) {
+
+                // Remove one health point
+                myEnmsSlow[j].takeHit();
+
+                // Bullet disappears
+                myBlt[i].isLive = false;
+                myBlt[i].actionTrigger = myBlt[i].HIT;
+
+                // Only award score when bulky enemy dies
+                if (!myEnmsSlow[j].active) {
+                    mySnd->playSnd("sound/bell.mp3");
+
+                    score++;
+                    showScore();
+                }
+
+                break;
+            }
+        }
+
+
     }
 
     float enemySpeed = 3.0f + (score * 0.2f);
@@ -318,6 +384,44 @@ void _Scene::updateGame() {
             myEnms[i].update(deltaT, myCam->eye, myCam->des, enemySpeed);
         }
     }
+
+    float bulkySpeed = 1.5f;
+
+    for (int i = 0; i < numEnemySlow; i++) {
+
+        if (!myEnmsSlow[i].active) {
+            
+            myEnmsSlow[i].respawnTimer -= deltaT;
+
+            if (myEnmsSlow[i].respawnTimer <= 0) {
+
+                float angle = (float)(rand() % 628) / 100.0f;
+                float distance = 20.0f + (float)(rand() % 1000) / 100.0f;
+
+                myEnmsSlow[i].pos.x = myCam->eye.x + cos(angle) * distance;
+
+                myEnmsSlow[i].pos.z = myCam->eye.z + sin(angle) * distance;
+
+                myEnmsSlow[i].pos.y = groundY;
+
+                myEnmsSlow[i].health = 3;
+
+                myEnmsSlow[i].active = true;
+
+                myEnmsSlow[i].currentFrame = 0;
+
+                myEnmsSlow[i].animTimer = 0;
+
+
+            }
+
+        }
+
+        if (myEnmsSlow[i].active) {
+            myEnmsSlow[i].update(deltaT, myCam->eye, myCam->des, bulkySpeed);
+        }
+
+    }
 }
 
 void _Scene::drawGame() {
@@ -360,6 +464,7 @@ void _Scene::drawGame() {
     for (int i = 0; i < numEnms; i++) {myEnms[i].drawEnms(deltaT);}
     for (int i = 0; i < numObjs; i++) myObjs[i].drawObj(objMdls[myObjs[i].type]);
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
+    for (int i = 0; i < numEnemySlow; i++) { myEnmsSlow[i].drawEnms(deltaT); }
 
     glDisable(GL_FOG);
 }
@@ -400,7 +505,7 @@ void _Scene::centerCursor(HWND hWnd) {
 
 void _Scene::showScore() {
     if (!hWndCopy) return;
-    string title = "Sky Shooter - Score: " + to_string(score);
+    string title = "Doom and Gloom" + to_string(score);
     SetWindowTextA(hWndCopy, title.c_str());
 }
 

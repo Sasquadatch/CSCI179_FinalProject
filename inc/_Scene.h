@@ -14,11 +14,13 @@
 #include<_GameState.h>
 #include<_FallingObj.h>
 #include<_Enemy.h>
+#include<_enemySlow.h>
 
 #define numObjs 14
 #define numObjTypes 3
 #define numBlt 20
 #define numEnms 5
+#define numEnemySlow 2
 
 using namespace std;
 
@@ -41,6 +43,7 @@ class _Scene
 		_FallingObj myObjs[numObjs];
 		_Bullets myBlt[numBlt];
 		_Enemy myEnms[numEnms];
+		_enemySlow myEnmsSlow[numEnemySlow];
 		GLUquadric* quadric = nullptr;
 
 		float dimX, dimY;
