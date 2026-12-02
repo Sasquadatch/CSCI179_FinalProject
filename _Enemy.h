@@ -1,0 +1,38 @@
+#pragma once
+#include<_Common.h>
+#include<_Anim3D.h>
+#include<_TexLdr.h>
+
+#define numberOfEnemyActions 5
+
+class _Enemy {
+public:
+	_Enemy();
+	~_Enemy();
+
+	void initEnms(const char*, const char*, const char*);	//mdl path, skin path, actiontrigger
+	void update(float, vec3&, vec3&, float);	//timer, pos, player pos
+	void drawEnms(float);	//timer
+
+	_Anim3D Enms[numberOfEnemyActions];
+	_TexLdr myTex[numberOfEnemyActions];
+
+	enum enemyState {IDLE, RUNL, RUNR, ATTACK, DIE};
+
+	vec3 pos;	//enemy pos
+	vec3 siz;	//size of enemy
+	bool active = false;	//aware state
+	int actionTrigger = IDLE;
+
+	// Sprite Animation
+	int currentFrame = 0;
+	float animTimer = 0.0f;
+	float animSpeed = 0.2f;
+
+	// Enemy movement
+	float moveSpeed = 5.0f;
+
+	// Enemy respawn
+	float respawnTimer = 0.0f;
+};
+
