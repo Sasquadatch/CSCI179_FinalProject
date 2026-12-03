@@ -2,7 +2,7 @@
 #include<_Common.h>
 #include<_Panel.h>
 
-enum GameState {LANDING, MAIN_MENU, HELP_MENU, PLAYING, POPUP_MENU};
+enum GameState {LANDING, MAIN_MENU, HELP_MENU, PLAYING, POPUP_MENU, STAGE_CLEAR};
 
 class _GameState {
 public:
@@ -15,6 +15,7 @@ public:
 	_Panel* mainMenu = new _Panel();
 	_Panel* helpMenu = new _Panel();
 	_Panel* popupMenu = new _Panel();
+	_Panel* stageClearPage = new _Panel();
 
 	_Panel* btnNewGame = new _Panel();
 	_Panel* btnHelp = new _Panel();

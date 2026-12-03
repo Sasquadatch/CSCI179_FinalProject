@@ -15,14 +15,11 @@
 #include<_FallingObj.h>
 #include<_Enemy.h>
 #include<_enemySlow.h>
-#include<_Player.h>
-#include<_Level.h>
 
 #define numObjs 14
 #define numObjTypes 3
 #define numBlt 20
-#define numDieSnds 3	//enemy death sounds to pick from
-#define numEnms 12	//one per enemy cell in the biggest level (level 3 has 11)
+#define numEnms 5
 #define numEnemySlow 2
 
 using namespace std;
@@ -41,17 +38,12 @@ class _Scene
 		_Sounds* mySnd = new _Sounds();
 		_TexLdr* groundTex = new _TexLdr();
 		_GameState* stateMngr = new _GameState();
-		_Player* myPly = new _Player();
-		_Level* myLvl = new _Level();
 
 		_ModelLoader* objMdls[numObjTypes];	//one model per object type
 		_FallingObj myObjs[numObjs];
 		_Bullets myBlt[numBlt];
 		_Enemy myEnms[numEnms];
 		_enemySlow myEnmsSlow[numEnemySlow];
-		vec3 slowHome[numEnemySlow];	//spawn cell of each slow enemy in the current level
-		vec3 enmHome[numEnms];	//spawn cell of each enemy in the current level
-		int enmCount = 0;	//enemies placed by the current level
 		GLUquadric* quadric = nullptr;
 
 		float dimX, dimY;
@@ -63,7 +55,12 @@ class _Scene
 		float walkRange = 45.0f;	//how far the player can walk from the center
 		float dropRange = 40.0f;	//area the objects fall into
 		int score = 0;
-		int lastDieSnd = -1;	//last death sound played, so the same one doesn't repeat twice in a row
+
+		int killCount = 0;
+		int maxKills = 30;
+
+		bool gameWon = false;
+
 		bool musicOn = false;	//initGL runs again after the F1 toggle
 
 		GLint initGL();
@@ -80,12 +77,10 @@ class _Scene
 		void mseMap(int, int);	//x, y
 		vec3 mse;
 
-		void loadLevel(int);	//set up level n
 		void newGame();	//reset player, objects and score
 		void updateGame();	//movement, falling objects, bullets, collisions
 		void drawGame();	//render the 3D world
 		void shoot();	//fire a bullet from the eyes of the player
-		void playDieSnd();	//random enemy death sound
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title
 

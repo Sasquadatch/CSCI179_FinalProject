@@ -3,12 +3,6 @@
 
 auto lTime = chrono::steady_clock::now();   //init time
 
-const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at random
-    "sound/possessed death 1.wav",
-    "sound/possessed death 2.wav",
-    "sound/possessed death 3.wav"
-};
-
     _Scene::_Scene(){   //constructor
         mse.x = mse.y = mse.z = 0;
         mseCenter.x = mseCenter.y = 0;
@@ -24,8 +18,6 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
         delete mySnd;
         delete groundTex;
         delete stateMngr;
-        delete myPly;
-        delete myLvl;
 
         for (int i = 0; i < numObjTypes; i++) delete objMdls[i];
         if (quadric) gluDeleteQuadric(quadric);
@@ -80,9 +72,8 @@ GLint _Scene::initGL() {
     skyTop = groundY + worldSize * (1.0 - floorLevel);
 
     groundTex->loadTex("img/grass.jpg");
-    myLvl->initLvl();   //wall and floor textures, before newGame loads level 1
 
-    //pickup models (cube, sphere), used in M5
+    //falling objects
     cout << "loading objects..." << endl;
     objMdls[0]->modelInit("mdl/cube.obj", "img/elmo.png");
     objMdls[1]->modelInit("mdl/sphere.obj", "img/elmo.png");
@@ -90,7 +81,7 @@ GLint _Scene::initGL() {
     cout << "objects loaded" << endl;
 
     if (!musicOn) {
-        mySnd->playMusic("sound/E1M1.mp3");
+        mySnd->playMusic("sound/elevator.mp3");
         musicOn = true;
     }
 
@@ -118,7 +109,7 @@ GLint _Scene::initGL() {
 
         myEnmsSlow[i].active = true;
 
-        myEnmsSlow[i].siz.x = 2.25f;    //24 of 32 drawn rows: keeps the pixels square at 3 high
+        myEnmsSlow[i].siz.x = 3.0f;
         myEnmsSlow[i].siz.y = 3.0f;
         myEnmsSlow[i].siz.z = 1.0f;
 
@@ -173,56 +164,54 @@ void _Scene::drawScene() {
     stateMngr->drawState();     //menu on top of the world
 }
 
-void _Scene::loadLevel(int n) {
-    myPly->ammo = 50;       //fresh weapon every level
-    myPly->fireTimer = 0;
+void _Scene::newGame() {
+
+    killCount = 0;
+    gameWon = false;
+
+    myCam->camReset();
+    for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
+    score = 0;
+
+    for (int i = 0; i < numObjs; i++) myObjs[i].spawn(dropRange, groundY + 15, skyTop - 5, numObjTypes);
     for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
 
-    myLvl->loadLvl(n);
+    
+    // the spawning enemies
+    myEnms[0].pos.x = -4.0f;
+    myEnms[0].pos.y = groundY;
+    myEnms[0].pos.z = -8.0f;
 
-    myCam->camReset();      //eye height, jump and bob back to rest
-    for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
+    myEnms[1].pos.x = 0.0f;
+    myEnms[1].pos.y = groundY;
+    myEnms[1].pos.z = -12.0f;
 
-    enmCount = 0;
-    for (int r = 0; r < myLvl->mapH; r++) {
-        for (int c = 0; c < myLvl->mapW; c++) {
-            switch (myLvl->map[r][c]) {
-            case 'P': {
-                vec3 p = myLvl->cellPos(c, r);
-                myCam->eye.x = p.x;
-                myCam->eye.z = p.z;
-                break;
-            }
-            case 'g': case 's': case 'b':  //all types use the sprite enemy until M4
-                if (enmCount >= numEnms) {
-                    cout << "Level " << n + 1 << ": more enemies than numEnms (" << numEnms << "), extra ignored" << endl;
-                    break;
-                }
-                enmHome[enmCount] = myLvl->cellPos(c, r);
-                enmHome[enmCount].y = groundY;
-                enmCount++;
-                break;
-            }
-        }
-    }
+    myEnms[2].pos.x = 4.0f;
+    myEnms[2].pos.y = groundY;
+    myEnms[2].pos.z = -8.0f;
 
-    for (int i = 0; i < numEnms; i++) {    //enemies without a spawn cell stay off
-        myEnms[i].active = (i < enmCount);
-        if (i < enmCount) myEnms[i].pos = enmHome[i];
+    myEnms[3].pos.x = -6.0f;
+    myEnms[3].pos.y = groundY;
+    myEnms[3].pos.z = -15.0f;
+
+    myEnms[4].pos.x = 6.0f;
+    myEnms[4].pos.y = groundY;
+    myEnms[4].pos.z = -15.0f;
+
+    myEnmsSlow[0].pos.x = -8.0f;
+    myEnmsSlow[0].pos.y = groundY;
+    myEnmsSlow[0].pos.z = -15.0f;
+
+    myEnmsSlow[1].pos.x = 8.0f;
+    myEnmsSlow[1].pos.y = groundY;
+    myEnmsSlow[1].pos.z = -15.0f;
+
+    for (int i = 0; i < numEnms; i++) {
+        myEnms[i].active = true;
         myEnms[i].actionTrigger = _Enemy::RUNL;
         myEnms[i].currentFrame = 1;
         myEnms[i].animTimer = 0;
         myEnms[i].respawnTimer = 0.0f;
-    }
-
-    for (int i = 0; i < numEnemySlow; i++) {    //slow enemies start on open floor far from the player
-        slowHome[i] = myLvl->farCell(8);
-        for (int tries = 0; tries < 5 && i > 0; tries++) {     //try not to stack on the previous one
-            if (slowHome[i].x != slowHome[i - 1].x || slowHome[i].z != slowHome[i - 1].z) break;
-            slowHome[i] = myLvl->farCell(8);
-        }
-        slowHome[i].y = groundY;
-        myEnmsSlow[i].pos = slowHome[i];
     }
 
     for (int i = 0; i < numEnemySlow; i++) {
@@ -232,130 +221,127 @@ void _Scene::loadLevel(int n) {
         myEnmsSlow[i].currentFrame = 0;
     }
 
-    myCam->rot.x = 135;    //face into the first room
-    myCam->rot.y = 0;
-    myCam->rotateXY();
-
-    myPly->pos.x = myCam->eye.x;
-    myPly->pos.y = groundY;
-    myPly->pos.z = myCam->eye.z;
-
     showScore();
 }
 
-void _Scene::newGame() {
-    score = 0;
-
-    myPly->health = 100;
-    myPly->isLive = true;
-    myPly->hurtTimer = 0;
-
-    loadLevel(0);   //also resets ammo, fire delay and bullets
-}
-
 void _Scene::updateGame() {
-    float oldX = myCam->eye.x;
-    float oldZ = myCam->eye.z;
-    myKbMs->keyPressed(myCam, _Scene::deltaT);    //WASD, sprint, jump, arrow keys
-    float newX = myCam->eye.x;
-    float newZ = myCam->eye.z;
+    myKbMs->keyPressed(myCam, _Scene::deltaT);
 
-    myCam->eye.x = oldX;    //undo, then apply each axis only if it is free
-    myCam->eye.z = oldZ;
-    if (!myLvl->isBlocked(newX, oldZ, myPly->radius)) myCam->eye.x = newX;
-    else myCam->velX = 0;   //wall eats the momentum on that axis
-    if (!myLvl->isBlocked(myCam->eye.x, newZ, myPly->radius)) myCam->eye.z = newZ;
-    else myCam->velZ = 0;
+    //keep the player inside the skybox
+    if (myCam->eye.x > walkRange) myCam->eye.x = walkRange;
+    if (myCam->eye.x < -walkRange) myCam->eye.x = -walkRange;
+    if (myCam->eye.z > walkRange) myCam->eye.z = walkRange;
+    if (myCam->eye.z < -walkRange) myCam->eye.z = -walkRange;
     myCam->rotateXY();
 
-    if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;
+    for (int i = 0; i < numObjs; i++) myObjs[i].update(_Scene::deltaT, groundY, skyTop, dropRange, numObjTypes);
 
     for (int i = 0; i < numBlt; i++) {
+        myBlt[i].update(myBlt[i].dest, _Scene::deltaT);
         if (!myBlt[i].isLive) continue;
 
-        //move in steps of at most 1 unit so fast bullets can't skip through walls or enemies
-        int steps = (int)(myBlt[i].speed * _Scene::deltaT) + 1;
-        float stepT = _Scene::deltaT / steps;
+        for (int j = 0; j < numObjs; j++) {
+            if (!myObjs[j].isLive) continue;
 
-        for (int s = 0; s < steps && myBlt[i].isLive; s++) {
-            myBlt[i].update(stepT);
-            if (!myBlt[i].isLive) break;
-
-            if (myLvl->isWall(myBlt[i].pos.x, myBlt[i].pos.z) ||
-                myBlt[i].pos.y < groundY || myBlt[i].pos.y > wallH) {
-                myBlt[i].isLive = false;    //hit wall, floor, or left over the top of the walls
+            if (chkColl->isSphereCollison(myBlt[i].pos, myObjs[j].pos, 0.2f, myObjs[j].radius, 0.0f)) {
+                myObjs[j].isLive = false;   //object disappears, falls again later
+                myObjs[j].respawnT = 1.5f;
+                myBlt[i].isLive = false;
                 myBlt[i].actionTrigger = myBlt[i].HIT;
+                mySnd->playSnd("sound/bell.mp3");
+                score++;
+                showScore();
                 break;
             }
+        }
 
-            //enemy hits (sprite enemies until milestone 4)
-            for (int j = 0; j < numEnms; j++) {
+        if (!myBlt[i].isLive) continue;
 
-                if (!myEnms[j].active) continue;
+        for (int j = 0; j < numEnms; j++) {
 
-                // Enemy collision center (middle of sprite)
-                vec3 enemyCenter = myEnms[j].pos;
-                enemyCenter.y += myEnms[j].siz.y * 0.5f;
+            if (!myEnms[j].active) continue;
 
-                if (chkColl->isSphereCollison(
-                    myBlt[i].pos,
-                    enemyCenter,
-                    myBlt[i].radius,
-                    0.8f,
-                    0.0f)) {
+            // Enemy collision center (middle of sprite)
+            vec3 enemyCenter = myEnms[j].pos;
+            enemyCenter.y += myEnms[j].siz.y * 0.5f;
 
-                    // Enemy disappears
-                    myEnms[j].active = false;
+            if (chkColl->isSphereCollison(
+                myBlt[i].pos,
+                enemyCenter,
+                0.2f,
+                0.8f,
+                0.0f)) {
 
-                    // Respawn after 2 seconds
-                    myEnms[j].respawnTimer = 2.0f;
+                // Enemy disappears
+                myEnms[j].active = false;
 
-                    // Bullet disappears
-                    myBlt[i].isLive = false;
-                    myBlt[i].actionTrigger = myBlt[i].HIT;
+                // Respawn after 2 seconds
+                myEnms[j].respawnTimer = 2.0f;
 
-                    // Update score
-                    playDieSnd();   //one of three death sounds
+                // Bullet disappears
+                myBlt[i].isLive = false;
+                myBlt[i].actionTrigger = myBlt[i].HIT;
 
-                    score++;
-                    showScore();
+                // Update score
+                mySnd->playSnd("sound/bell.mp3");
 
-                    break;
+                killCount++;
+                score++;
+
+                showScore();
+
+                if (killCount >= maxKills) {
+                    gameWon = true;
+                    stateMngr->currentState = STAGE_CLEAR;
                 }
-            }
-            if (!myBlt[i].isLive) break;
 
-            //slow enemy hits: upright cylinder that matches the visible body
-            for (int j = 0; j < numEnemySlow; j++) {
-
-                if (!myEnmsSlow[j].active) continue;
-
-                float dx = myBlt[i].pos.x - myEnmsSlow[j].pos.x;
-                float dz = myBlt[i].pos.z - myEnmsSlow[j].pos.z;
-                float r = myEnmsSlow[j].hitRad + myBlt[i].radius;
-                float h = myBlt[i].pos.y - myEnmsSlow[j].pos.y;
-
-                if (dx * dx + dz * dz < r * r && h >= 0 && h <= myEnmsSlow[j].hitH) {
-
-                    // Remove one health point
-                    myEnmsSlow[j].takeHit();
-
-                    // Bullet disappears
-                    myBlt[i].isLive = false;
-                    myBlt[i].actionTrigger = myBlt[i].HIT;
-
-                    // Only award score when bulky enemy dies
-                    if (!myEnmsSlow[j].active) {
-                        mySnd->playSnd("sound/cacodemon death.wav");
-
-                        score++;
-                        showScore();
-                    }
-
-                    break;
-                }
+                break;
             }
         }
+
+        if (!myBlt[i].isLive) continue;
+
+        for (int j = 0; j < numEnemySlow; j++) {
+
+            if (!myEnmsSlow[j].active) continue;
+
+            vec3 enemyCenter = myEnmsSlow[j].pos;
+            enemyCenter.y += myEnmsSlow[j].siz.y * 0.5f;
+
+            if (chkColl->isSphereCollison(
+                myBlt[i].pos,
+                enemyCenter,
+                0.2f,
+                1.2f,
+                0.0f)) {
+
+                // Remove one health point
+                myEnmsSlow[j].takeHit();
+
+                // Bullet disappears
+                myBlt[i].isLive = false;
+                myBlt[i].actionTrigger = myBlt[i].HIT;
+
+                // Only award score when bulky enemy dies
+                if (!myEnmsSlow[j].active) {
+                    mySnd->playSnd("sound/bell.mp3");
+
+                    killCount++;
+                    score++;
+
+                    showScore();
+
+                    if (killCount >= maxKills) {
+                        gameWon = true;
+                        stateMngr->currentState = STAGE_CLEAR;
+                    }
+                }
+
+                break;
+            }
+        }
+
+
     }
 
     float enemySpeed = 3.0f + (score * 0.2f);
@@ -364,35 +350,43 @@ void _Scene::updateGame() {
         enemySpeed = 10.0f;
 
     // Update and respawn enemies
-    for (int i = 0; i < enmCount; i++) {   //only enemies the level placed
+    for (int i = 0; i < numEnms; i++) {
 
         // Check if enemy is dead
-        if (!myEnms[i].active) {
+        if (!gameWon && !myEnms[i].active) {
 
             myEnms[i].respawnTimer -= _Scene::deltaT;
 
             // Respawn when timer reaches zero
             if (myEnms[i].respawnTimer <= 0.0f) {
 
-                // Spawn around the player, on open floor
-                myEnms[i].pos = enmHome[i];     //fallback: its spawn cell
-                for (int tries = 0; tries < 10; tries++) {
-                    float angle =
-                        (float)(rand() % 628) / 100.0f;
+                float angle =
+                    (float)(rand() % 628) / 100.0f;
 
-                    float distance =
-                        15.0f + (float)(rand() % 1000) / 100.0f;
+                float distance =
+                    15.0f + (float)(rand() % 1000) / 100.0f;
 
-                    float x = myCam->eye.x + cos(angle) * distance;
-                    float z = myCam->eye.z + sin(angle) * distance;
-                    if (!myLvl->isBlocked(x, z, 0.5f)) {
-                        myEnms[i].pos.x = x;
-                        myEnms[i].pos.z = z;
-                        break;
-                    }
-                }
+                // Spawn around the player
+                myEnms[i].pos.x =
+                    myCam->eye.x + cos(angle) * distance;
+
+                myEnms[i].pos.z =
+                    myCam->eye.z + sin(angle) * distance;
 
                 myEnms[i].pos.y = groundY;
+
+                // Keep enemy inside the world
+                if (myEnms[i].pos.x > walkRange)
+                    myEnms[i].pos.x = walkRange;
+
+                if (myEnms[i].pos.x < -walkRange)
+                    myEnms[i].pos.x = -walkRange;
+
+                if (myEnms[i].pos.z > walkRange)
+                    myEnms[i].pos.z = walkRange;
+
+                if (myEnms[i].pos.z < -walkRange)
+                    myEnms[i].pos.z = -walkRange;
 
                 // Activate enemy
                 myEnms[i].active = true;
@@ -405,16 +399,7 @@ void _Scene::updateGame() {
 
         // Move enemy toward player
         if (myEnms[i].active) {
-            float ox = myEnms[i].pos.x;
-            float oz = myEnms[i].pos.z;
             myEnms[i].update(deltaT, myCam->eye, myCam->des, enemySpeed);
-            float nx = myEnms[i].pos.x;
-            float nz = myEnms[i].pos.z;
-
-            myEnms[i].pos.x = ox;   //same wall slide as the player
-            myEnms[i].pos.z = oz;
-            if (!myLvl->isBlocked(nx, oz, 0.5f)) myEnms[i].pos.x = nx;
-            if (!myLvl->isBlocked(myEnms[i].pos.x, nz, 0.5f)) myEnms[i].pos.z = nz;
         }
     }
 
@@ -422,25 +407,18 @@ void _Scene::updateGame() {
 
     for (int i = 0; i < numEnemySlow; i++) {
 
-        if (!myEnmsSlow[i].active) {
+        if (!gameWon && !myEnmsSlow[i].active) {
             
             myEnmsSlow[i].respawnTimer -= deltaT;
 
             if (myEnmsSlow[i].respawnTimer <= 0) {
 
-                myEnmsSlow[i].pos = slowHome[i];   //fallback: its spawn cell
-                for (int tries = 0; tries < 10; tries++) {     //random point around the player, on open floor
-                    float angle = (float)(rand() % 628) / 100.0f;
-                    float distance = 20.0f + (float)(rand() % 1000) / 100.0f;
+                float angle = (float)(rand() % 628) / 100.0f;
+                float distance = 20.0f + (float)(rand() % 1000) / 100.0f;
 
-                    float x = myCam->eye.x + cos(angle) * distance;
-                    float z = myCam->eye.z + sin(angle) * distance;
-                    if (!myLvl->isBlocked(x, z, myEnmsSlow[i].wallRad)) {
-                        myEnmsSlow[i].pos.x = x;
-                        myEnmsSlow[i].pos.z = z;
-                        break;
-                    }
-                }
+                myEnmsSlow[i].pos.x = myCam->eye.x + cos(angle) * distance;
+
+                myEnmsSlow[i].pos.z = myCam->eye.z + sin(angle) * distance;
 
                 myEnmsSlow[i].pos.y = groundY;
 
@@ -458,24 +436,10 @@ void _Scene::updateGame() {
         }
 
         if (myEnmsSlow[i].active) {
-            float ox = myEnmsSlow[i].pos.x;
-            float oz = myEnmsSlow[i].pos.z;
             myEnmsSlow[i].update(deltaT, myCam->eye, myCam->des, bulkySpeed);
-            float nx = myEnmsSlow[i].pos.x;
-            float nz = myEnmsSlow[i].pos.z;
-            float wr = myEnmsSlow[i].wallRad;
-
-            myEnmsSlow[i].pos.x = ox;   //same wall slide as the player
-            myEnmsSlow[i].pos.z = oz;
-            if (!myLvl->isBlocked(nx, oz, wr)) myEnmsSlow[i].pos.x = nx;
-            if (!myLvl->isBlocked(myEnmsSlow[i].pos.x, nz, wr)) myEnmsSlow[i].pos.z = nz;
         }
 
     }
-
-    myPly->pos.x = myCam->eye.x;    //the camera is the player
-    myPly->pos.y = groundY;
-    myPly->pos.z = myCam->eye.z;
 }
 
 void _Scene::drawGame() {
@@ -484,29 +448,39 @@ void _Scene::drawGame() {
     const float sunPos[4] = {0.3f, 1.0f, 0.4f, 0.0f};   //sun fixed in the world
     glLightfv(GL_LIGHT0, GL_POSITION, sunPos);
 
-    if (myLvl->roofOn) {    //indoors: dark fog fades far corridors to black, like Doom's light falloff
-        const float darkCol[4] = {0.02f, 0.02f, 0.03f, 1.0f};
-        glFogfv(GL_FOG_COLOR, darkCol);
-        glFogf(GL_FOG_START, 20.0f);
-        glFogf(GL_FOG_END, 90.0f);
-    } else {    //open sky: the original haze
-        const float fogCol[4] = {0.65f, 0.75f, 0.85f, 1.0f};
-        glFogfv(GL_FOG_COLOR, fogCol);
-        glFogf(GL_FOG_START, 40.0f);
-        glFogf(GL_FOG_END, 170.0f);
-
-        mySky->pos.x = myCam->eye.x;    //sky follows the camera
-        mySky->pos.z = myCam->eye.z;
-        glDepthMask(GL_FALSE);
-        mySky->drawBox();
-        glDepthMask(GL_TRUE);
-    }
+    glDepthMask(GL_FALSE);
+    mySky->drawBox();
+    glDepthMask(GL_TRUE);
 
     glEnable(GL_FOG);
 
-    myLvl->drawLvl();   //floor, walls, roof and exit tile
+    //ground
+    float half = worldSize / 2.0f;
+    float tiles = 25.0f;
+    groundTex->texBind();
+    glColor3f(1.0, 1.0, 1.0);
+    glBegin(GL_QUADS);
+    glNormal3f(0, 1, 0);
+    glTexCoord2f(0, 0);         glVertex3f(-half, groundY, -half);
+    glTexCoord2f(0, tiles);     glVertex3f(-half, groundY, half);
+    glTexCoord2f(tiles, tiles); glVertex3f(half, groundY, half);
+    glTexCoord2f(tiles, 0);     glVertex3f(half, groundY, -half);
+    glEnd();
+
+    //shadows of the falling objects
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    for (int i = 0; i < numObjs; i++) myObjs[i].drawShadow(quadric, groundY);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
+    glEnable(GL_LIGHTING);
 
     for (int i = 0; i < numEnms; i++) {myEnms[i].drawEnms(deltaT);}
+    for (int i = 0; i < numObjs; i++) myObjs[i].drawObj(objMdls[myObjs[i].type]);
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
     for (int i = 0; i < numEnemySlow; i++) { myEnmsSlow[i].drawEnms(deltaT); }
 
@@ -514,35 +488,26 @@ void _Scene::drawGame() {
 }
 
 void _Scene::shoot() {
-    if (myPly->fireTimer > 0 || myPly->ammo <= 0) return;
-
     for (int i = 0; i < numBlt; i++) {
         if (myBlt[i].isLive) continue;
 
-        vec3 dir;    //direction the player is facing
+        //direction the player is facing
+        vec3 dir;
         dir.x = (myCam->des.x - myCam->eye.x) / myCam->distance;
         dir.y = (myCam->des.y - myCam->eye.y) / myCam->distance;
         dir.z = (myCam->des.z - myCam->eye.z) / myCam->distance;
 
-        vec3 src;    //a little in front of and below the eye
-        src.x = myCam->eye.x + dir.x * 0.5;
-        src.y = myCam->eye.y + dir.y * 0.5 - 0.25;
-        src.z = myCam->eye.z + dir.z * 0.5;
+        vec3 src;
+        src.x = myCam->eye.x + dir.x;
+        src.y = myCam->eye.y + dir.y - 0.25;
+        src.z = myCam->eye.z + dir.z;
 
-        myBlt[i].fire(src, dir);
-        myPly->ammo--;
-        myPly->fireTimer = 0.2;
-        mySnd->playSnd("sound/shotgun.wav");
-        showScore();
+        myBlt[i].dest.x = myCam->eye.x + dir.x * 100.0;
+        myBlt[i].dest.y = myCam->eye.y + dir.y * 100.0;
+        myBlt[i].dest.z = myCam->eye.z + dir.z * 100.0;
+        myBlt[i].initBlt(src);
         break;
     }
-}
-
-void _Scene::playDieSnd() {
-    int n = rand() % numDieSnds;
-    if (n == lastDieSnd) n = (n + 1 + rand() % (numDieSnds - 1)) % numDieSnds;   //never the same one twice in a row
-    lastDieSnd = n;
-    mySnd->playSnd(dieSnd[n]);
 }
 
 void _Scene::centerCursor(HWND hWnd) {
@@ -558,9 +523,7 @@ void _Scene::centerCursor(HWND hWnd) {
 
 void _Scene::showScore() {
     if (!hWndCopy) return;
-    string title = "Doom and Gloom | Level " + to_string(myLvl->lvlNum + 1) +
-                   " | Ammo " + to_string(myPly->ammo) +
-                   " | Kills " + to_string(score);
+    string title = "Doom and Gloom" + to_string(score);
     SetWindowTextA(hWndCopy, title.c_str());
 }
 
@@ -575,11 +538,6 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         case WM_KEYDOWN:
             myKbMs->wparam = wParam;
             myKbMs->keyDown();
-            if (prevState == PLAYING && wParam >= '1' && wParam <= '3') loadLevel(wParam - '1');   //level select (debug)
-            if (prevState == PLAYING && wParam == 'R' && !(lParam & 0x40000000)) {   //roof on/off (prototype)
-                myLvl->roofOn = !myLvl->roofOn;
-                myLvl->buildList();
-            }
             if (!(lParam & 0x40000000))     //held key repeat must not flip the menus back and forth
                 stateMngr->processInput(uMsg, wParam, mseX, mseY, dimX, dimY);
             break;

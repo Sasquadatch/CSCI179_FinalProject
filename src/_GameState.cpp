@@ -27,6 +27,8 @@ void _GameState::initState() {
 
 	popupMenu->initPanel("img/asset/popup.png");
 
+	stageClearPage->initPanel("img/asset/progress.png");
+
 	btnResume->initPanel("img/asset/ResumeGame.jpg");
 	btnExitPopup->initPanel("img/asset/ExitButton.jpg");
 
@@ -43,6 +45,9 @@ void _GameState::initState() {
 
 	popupMenu->pos = {0, 0, zPopup};	popupMenu->scl = {0.6f, 0.6f, 1.0f};
 
+	stageClearPage->pos = { 0, 0, -4.5f };
+	stageClearPage->scl = { 1, 1, 1 };
+
 	//main menu
 	float menuRowY = -0.556f;
 
@@ -54,6 +59,7 @@ void _GameState::initState() {
 
 	btnExit->pos = { 0.614f, menuRowY, zMainMenu + 0.1f };
 	btnExit->scl = { 0.176f, 0.269f, 1.0f };
+
 	//popup menu
 	float popupBtn = 0.15f;
 	btnResume->pos = {-0.25f, -0.2f, zPopup + 0.1f};	btnResume->scl = {popupBtn, popupBtn, 1.0f};
@@ -99,6 +105,9 @@ void _GameState::drawState() {
 		btnResume->drawPanel();
 		btnExitPopup->drawPanel();
 		break;
+	case STAGE_CLEAR:
+		stageClearPage->drawPanel();
+		break;
 	}
 
 	glMatrixMode(GL_PROJECTION);
@@ -111,50 +120,76 @@ void _GameState::drawState() {
 	glEnable(GL_LIGHTING);
 }
 
+
 void _GameState::processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, float dimX, float dimY) {
 	if (uMsg == WM_KEYDOWN) {
+
 		if (currentState == LANDING) {
-			if (wParam == VK_RETURN) currentState = MAIN_MENU;
-		} else if (currentState == MAIN_MENU) {
+			if (wParam == VK_RETURN)
+				currentState = MAIN_MENU;
+		}
+		else if (currentState == MAIN_MENU) {
 			if (wParam == 'N') {
-				currentState = PLAYING;	//new game
-			} else if (wParam == 'H') {
-				currentState = HELP_MENU;
-			} else if (wParam == 'E') {
-				PostQuitMessage(0);	//exit the game
+				currentState = PLAYING;
 			}
-		} else if (currentState == HELP_MENU) {
-			if (wParam == VK_ESCAPE) currentState = MAIN_MENU;
-		} else if (currentState == PLAYING) {
-			if (wParam == VK_ESCAPE) currentState = POPUP_MENU;	//pause and ask to confirm exit
-		} else if (currentState == POPUP_MENU) {
-			if (wParam == VK_RETURN) {
-				currentState = MAIN_MENU;	//leave the game, back to the menu
-			} else if (wParam == VK_ESCAPE) {
-				currentState = PLAYING;	//resume
+			else if (wParam == 'H') {
+				currentState = HELP_MENU;
+			}
+			else if (wParam == 'E') {
+				PostQuitMessage(0);
 			}
 		}
-	} else if (uMsg == WM_LBUTTONDOWN) {
-		//mouse to the same -1..1 coordinates the panels are drawn in
+		else if (currentState == HELP_MENU) {
+			if (wParam == VK_ESCAPE)
+				currentState = MAIN_MENU;
+		}
+		else if (currentState == PLAYING) {
+			if (wParam == VK_ESCAPE)
+				currentState = POPUP_MENU;
+		}
+		else if (currentState == POPUP_MENU) {
+			if (wParam == VK_RETURN) {
+				currentState = MAIN_MENU;
+			}
+			else if (wParam == VK_ESCAPE) {
+				currentState = PLAYING;
+			}
+		}
+		else if (currentState == STAGE_CLEAR) {
+			if (wParam == VK_RETURN) {
+				currentState = MAIN_MENU;
+			}
+		}
+	}
+
+	else if (uMsg == WM_LBUTTONDOWN) {
+
 		float uiX = (mseX / (dimX / 2.0f)) - 1.0f;
 		float uiY = 1.0f - (mseY / (dimY / 2.0f));
 
 		if (currentState == LANDING) {
 			currentState = MAIN_MENU;
-		} else if (currentState == MAIN_MENU) {
+		}
+		else if (currentState == MAIN_MENU) {
 			if (btnNewGame->contains(uiX, uiY)) {
 				currentState = PLAYING;
-			} else if (btnHelp->contains(uiX, uiY)) {
+			}
+			else if (btnHelp->contains(uiX, uiY)) {
 				currentState = HELP_MENU;
-			} else if (btnExit->contains(uiX, uiY)) {
+			}
+			else if (btnExit->contains(uiX, uiY)) {
 				PostQuitMessage(0);
 			}
-		} else if (currentState == POPUP_MENU) {
+		}
+		else if (currentState == POPUP_MENU) {
 			if (btnResume->contains(uiX, uiY)) {
 				currentState = PLAYING;
-			} else if (btnExitPopup->contains(uiX, uiY)) {
+			}
+			else if (btnExitPopup->contains(uiX, uiY)) {
 				currentState = MAIN_MENU;
 			}
+		} else if (currentState == STAGE_CLEAR) {
+			currentState = MAIN_MENU;
 		}
 	}
 }
