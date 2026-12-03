@@ -529,7 +529,19 @@ void _Scene::drawKey() {
     glColor3f(1.0, 1.0, 1.0);
     glEnable(GL_ALPHA_TEST);    //pixel-art texture: drop see-through pixels
     glAlphaFunc(GL_GREATER, 0.5f);
+
+    glMatrixMode(GL_TEXTURE);   //FBX puts v = 0 at the bottom of the image, SOIL at the top: flip v
+    glPushMatrix();
+    glLoadIdentity();
+    glScalef(1.0f, -1.0f, 1.0f);    //v -> -v, same as 1 - v with GL_REPEAT
+    glMatrixMode(GL_MODELVIEW);
+
     keyMdl->recursive_render(keyMdl->scene, keyMdl->scene->mRootNode);
+
+    glMatrixMode(GL_TEXTURE);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+
     glDisable(GL_ALPHA_TEST);
     glPopMatrix();
 }
