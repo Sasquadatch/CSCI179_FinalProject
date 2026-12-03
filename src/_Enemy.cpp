@@ -117,6 +117,10 @@ void _Enemy::drawEnms(float deltaT) {
 
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+    // Discard see-through pixels so they don't write depth and hide sprites drawn behind them later
+    glEnable(GL_ALPHA_TEST);
+    glAlphaFunc(GL_GREATER, 0.5f);
+
     glColor4f(1, 1, 1, 1);
 
     glBegin(GL_QUADS);
