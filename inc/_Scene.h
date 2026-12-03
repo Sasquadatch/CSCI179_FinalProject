@@ -22,8 +22,8 @@
 #define numObjTypes 3
 #define numBlt 20
 #define numDieSnds 3	//enemy death sounds to pick from
-#define numEnms 12	//one per enemy cell in the biggest level (level 3 has 11)
-#define numEnemySlow 2
+#define numEnms 12	//most 'g'/'s' cells in one level (level 2 has 9)
+#define numEnemySlow 4	//most 'b' cells in one level (level 3 has 3)
 
 using namespace std;
 
@@ -51,7 +51,8 @@ class _Scene
 		_enemySlow myEnmsSlow[numEnemySlow];
 		vec3 slowHome[numEnemySlow];	//spawn cell of each slow enemy in the current level
 		vec3 enmHome[numEnms];	//spawn cell of each enemy in the current level
-		int enmCount = 0;	//enemies placed by the current level
+		int enmCount = 0;	//enemies placed by the current level ('g' and 's' cells)
+		int slowCount = 0;	//slow enemies placed by the current level ('b' cells)
 		GLUquadric* quadric = nullptr;
 
 		float dimX, dimY;

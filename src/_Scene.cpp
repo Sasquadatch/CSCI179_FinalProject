@@ -186,6 +186,7 @@ void _Scene::loadLevel(int n) {
     for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
 
     enmCount = 0;
+    slowCount = 0;
     for (int r = 0; r < myLvl->mapH; r++) {
         for (int c = 0; c < myLvl->mapW; c++) {
             switch (myLvl->map[r][c]) {
@@ -195,7 +196,7 @@ void _Scene::loadLevel(int n) {
                 myCam->eye.z = p.z;
                 break;
             }
-            case 'g': case 's': case 'b':  //all types use the sprite enemy until M4
+            case 'g': case 's':     //sprite enemy (shooter uses it until M4)
                 if (enmCount >= numEnms) {
                     cout << "Level " << n + 1 << ": more enemies than numEnms (" << numEnms << "), extra ignored" << endl;
                     break;
@@ -203,6 +204,15 @@ void _Scene::loadLevel(int n) {
                 enmHome[enmCount] = myLvl->cellPos(c, r);
                 enmHome[enmCount].y = groundY;
                 enmCount++;
+                break;
+            case 'b':   //brute: the slow 3-hit enemy
+                if (slowCount >= numEnemySlow) {
+                    cout << "Level " << n + 1 << ": more 'b' cells than numEnemySlow (" << numEnemySlow << "), extra ignored" << endl;
+                    break;
+                }
+                slowHome[slowCount] = myLvl->cellPos(c, r);
+                slowHome[slowCount].y = groundY;
+                slowCount++;
                 break;
             }
         }
@@ -217,18 +227,9 @@ void _Scene::loadLevel(int n) {
         myEnms[i].respawnTimer = 0.0f;
     }
 
-    for (int i = 0; i < numEnemySlow; i++) {    //slow enemies start on open floor far from the player
-        slowHome[i] = myLvl->farCell(8);
-        for (int tries = 0; tries < 5 && i > 0; tries++) {     //try not to stack on the previous one
-            if (slowHome[i].x != slowHome[i - 1].x || slowHome[i].z != slowHome[i - 1].z) break;
-            slowHome[i] = myLvl->farCell(8);
-        }
-        slowHome[i].y = groundY;
-        myEnmsSlow[i].pos = slowHome[i];
-    }
-
-    for (int i = 0; i < numEnemySlow; i++) {
-        myEnmsSlow[i].active = true;
+    for (int i = 0; i < numEnemySlow; i++) {    //slow enemies without a spawn cell stay off
+        myEnmsSlow[i].active = (i < slowCount);
+        if (i < slowCount) myEnmsSlow[i].pos = slowHome[i];
         myEnmsSlow[i].health = 3;
         myEnmsSlow[i].respawnTimer = 0;
         myEnmsSlow[i].currentFrame = 0;
@@ -308,11 +309,8 @@ void _Scene::updateGame() {
                     0.8f,
                     0.0f)) {
 
-                    // Enemy disappears
+                    // Enemy dies for the rest of the level
                     myEnms[j].active = false;
-
-                    // Respawn after 2 seconds
-                    myEnms[j].respawnTimer = 2.0f;
 
                     // Bullet disappears
                     myBlt[i].isLive = false;
@@ -367,45 +365,8 @@ void _Scene::updateGame() {
     if (enemySpeed > 10.0f)
         enemySpeed = 10.0f;
 
-    // Update and respawn enemies
+    // Move enemies (a dead enemy stays dead: each level has a fixed set)
     for (int i = 0; i < enmCount; i++) {   //only enemies the level placed
-
-        // Check if enemy is dead
-        if (!myEnms[i].active) {
-
-            myEnms[i].respawnTimer -= _Scene::deltaT;
-
-            // Respawn when timer reaches zero
-            if (myEnms[i].respawnTimer <= 0.0f) {
-
-                // Spawn around the player, on open floor
-                myEnms[i].pos = enmHome[i];     //fallback: its spawn cell
-                for (int tries = 0; tries < 10; tries++) {
-                    float angle =
-                        (float)(rand() % 628) / 100.0f;
-
-                    float distance =
-                        15.0f + (float)(rand() % 1000) / 100.0f;
-
-                    float x = myCam->eye.x + cos(angle) * distance;
-                    float z = myCam->eye.z + sin(angle) * distance;
-                    if (!myLvl->isBlocked(x, z, 0.5f)) {
-                        myEnms[i].pos.x = x;
-                        myEnms[i].pos.z = z;
-                        break;
-                    }
-                }
-
-                myEnms[i].pos.y = groundY;
-
-                // Activate enemy
-                myEnms[i].active = true;
-                myEnms[i].actionTrigger = _Enemy::RUNL;
-
-                myEnms[i].currentFrame = 1;
-                myEnms[i].animTimer = 0.0f;
-            }
-        }
 
         // Move enemy toward player
         if (myEnms[i].active) {
@@ -424,42 +385,7 @@ void _Scene::updateGame() {
 
     float bulkySpeed = 1.5f;
 
-    for (int i = 0; i < numEnemySlow; i++) {
-
-        if (!myEnmsSlow[i].active) {
-            
-            myEnmsSlow[i].respawnTimer -= deltaT;
-
-            if (myEnmsSlow[i].respawnTimer <= 0) {
-
-                myEnmsSlow[i].pos = slowHome[i];   //fallback: its spawn cell
-                for (int tries = 0; tries < 10; tries++) {     //random point around the player, on open floor
-                    float angle = (float)(rand() % 628) / 100.0f;
-                    float distance = 20.0f + (float)(rand() % 1000) / 100.0f;
-
-                    float x = myCam->eye.x + cos(angle) * distance;
-                    float z = myCam->eye.z + sin(angle) * distance;
-                    if (!myLvl->isBlocked(x, z, myEnmsSlow[i].wallRad)) {
-                        myEnmsSlow[i].pos.x = x;
-                        myEnmsSlow[i].pos.z = z;
-                        break;
-                    }
-                }
-
-                myEnmsSlow[i].pos.y = groundY;
-
-                myEnmsSlow[i].health = 3;
-
-                myEnmsSlow[i].active = true;
-
-                myEnmsSlow[i].currentFrame = 0;
-
-                myEnmsSlow[i].animTimer = 0;
-
-
-            }
-
-        }
+    for (int i = 0; i < slowCount; i++) {
 
         if (myEnmsSlow[i].active) {
             float ox = myEnmsSlow[i].pos.x;
