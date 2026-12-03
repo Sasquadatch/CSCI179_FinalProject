@@ -270,7 +270,7 @@ void _Scene::updateGame() {
     else myCam->velZ = 0;
     myCam->rotateXY();
 
-    if (updateTeleport()) return;   //new level loaded, nothing else to update this frame
+    if (updateTeleport()) return;   //stage clear screen is up, the world stays frozen
 
     if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;
 
@@ -567,9 +567,10 @@ bool _Scene::updateTeleport() {
     if (!tpSnd && tpTimer <= tpSndLead) tpSnd = mySnd->playSndTracked("sound/teleport.wav");   //ends as the level changes
     if (tpTimer > 0) return false;
 
-    stopTpSnd(false);   //loadLevel must not cut off the last bit of the sound
-    if (myLvl->lvlNum < numLvls - 1) loadLevel(myLvl->lvlNum + 1);
-    else newGame();     //last level: back to level 1 until the win screen exists (M5)
+    stopTpSnd(false);   //let the last bit of the sound play over the stage clear screen
+    stateMngr->currentState = STAGE_CLEAR;  //next level loads when the player leaves this screen (WndMsg)
+    while (ShowCursor(TRUE) < 0);   //state changed outside WndMsg, so show the pointer here
+    for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
     return true;
 }
 
@@ -664,6 +665,10 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
     if (newState != prevState) {
         if (newState == PLAYING) {
             if (prevState == MAIN_MENU) newGame();  //fresh start from the menu
+            if (prevState == STAGE_CLEAR) {     //teleport finished: on to the next level
+                if (myLvl->lvlNum < numLvls - 1) loadLevel(myLvl->lvlNum + 1);
+                else newGame();     //last level: back to level 1 until the win screen exists (M5)
+            }
             centerCursor(hWnd);
             mseSettling = true;
             while (ShowCursor(FALSE) >= 0);     //hide pointer

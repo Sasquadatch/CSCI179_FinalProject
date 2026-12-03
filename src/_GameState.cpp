@@ -157,7 +157,7 @@ void _GameState::processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, 
 		}
 		else if (currentState == STAGE_CLEAR) {
 			if (wParam == VK_RETURN) {
-				currentState = MAIN_MENU;
+				currentState = PLAYING;	//_Scene loads the next level
 			}
 		}
 	}
@@ -189,7 +189,7 @@ void _GameState::processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, 
 				currentState = MAIN_MENU;
 			}
 		} else if (currentState == STAGE_CLEAR) {
-			currentState = MAIN_MENU;
+			currentState = PLAYING;	//_Scene loads the next level
 		}
 	}
 }

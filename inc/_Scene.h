@@ -91,7 +91,7 @@ class _Scene
 		void drawGame();	//render the 3D world
 		void shoot();	//fire a bullet from the eyes of the player
 		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
-		bool updateTeleport();	//count down, cancel when the player leaves the exit, true if a level was loaded
+		bool updateTeleport();	//count down, cancel when the player leaves the exit, true when it finished (stage clear)
 		void playDieSnd();	//random enemy death sound
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title
