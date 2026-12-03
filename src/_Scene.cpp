@@ -668,6 +668,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             if (prevState == STAGE_CLEAR) {     //teleport finished: on to the next level
                 if (myLvl->lvlNum < numLvls - 1) loadLevel(myLvl->lvlNum + 1);
                 else newGame();     //last level: back to level 1 until the win screen exists (M5)
+                mySnd->playSnd("sound/teleport.wav");   //arriving in the new level
             }
             centerCursor(hWnd);
             mseSettling = true;
