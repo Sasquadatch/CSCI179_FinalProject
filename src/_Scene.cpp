@@ -26,6 +26,7 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
         delete stateMngr;
         delete myPly;
         delete myLvl;
+        delete keyMdl;
 
         for (int i = 0; i < numObjTypes; i++) delete objMdls[i];
         if (quadric) gluDeleteQuadric(quadric);
@@ -87,6 +88,7 @@ GLint _Scene::initGL() {
     objMdls[0]->modelInit("mdl/cube.obj", "img/elmo.png");
     objMdls[1]->modelInit("mdl/sphere.obj", "img/elmo.png");
     objMdls[2]->modelInit("mdl/pyramid.obj", "img/elmo.png");
+    keyMdl->modelInit("mdl/Keycard_FBX/keycard.fbx", "mdl/Keycard_FBX/Key1.png");
     cout << "objects loaded" << endl;
 
     if (!musicOn) {
@@ -178,6 +180,8 @@ void _Scene::loadLevel(int n) {
     myPly->fireTimer = 0;
     for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
     tpTimer = 0;    //a teleport in progress never carries over
+    keySpawned = false;     //every level needs its own key
+    hasKey = false;
     stopTpSnd(true);
 
     myLvl->loadLvl(n);
@@ -194,6 +198,7 @@ void _Scene::loadLevel(int n) {
                 vec3 p = myLvl->cellPos(c, r);
                 myCam->eye.x = p.x;
                 myCam->eye.z = p.z;
+                lastKill = p;   //a level without enemies drops its key at the start
                 break;
             }
             case 'g': case 's':     //sprite enemy (shooter uses it until M4)
@@ -311,6 +316,7 @@ void _Scene::updateGame() {
 
                     // Enemy dies for the rest of the level
                     myEnms[j].active = false;
+                    lastKill = myEnms[j].pos;
 
                     // Bullet disappears
                     myBlt[i].isLive = false;
@@ -348,6 +354,7 @@ void _Scene::updateGame() {
 
                     // Only award score when bulky enemy dies
                     if (!myEnmsSlow[j].active) {
+                        lastKill = myEnmsSlow[j].pos;
                         mySnd->playSnd("sound/cacodemon death.wav");
 
                         score++;
@@ -403,6 +410,8 @@ void _Scene::updateGame() {
 
     }
 
+    updateKey();
+
     myPly->pos.x = myCam->eye.x;    //the camera is the player
     myPly->pos.y = groundY;
     myPly->pos.z = myCam->eye.z;
@@ -439,6 +448,7 @@ void _Scene::drawGame() {
     for (int i = 0; i < numEnms; i++) {myEnms[i].drawEnms(deltaT);}
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
     for (int i = 0; i < numEnemySlow; i++) { myEnmsSlow[i].drawEnms(deltaT); }
+    drawKey();
 
     glDisable(GL_FOG);
 }
@@ -468,10 +478,70 @@ void _Scene::shoot() {
     }
 }
 
+int _Scene::enemiesLeft() {
+    int n = 0;
+    for (int i = 0; i < enmCount; i++) if (myEnms[i].active) n++;
+    for (int i = 0; i < slowCount; i++) if (myEnmsSlow[i].active) n++;
+    return n;
+}
+
+void _Scene::updateKey() {
+    keySpin += 90.0 * _Scene::deltaT;
+    if (keySpin > 360) keySpin -= 360;
+
+    if (!keySpawned && !hasKey && enemiesLeft() == 0) {     //level clear: drop the key
+        keySpawned = true;
+        keyPos = lastKill;
+        keyPos.y = groundY;
+        mySnd->playSnd("sound/shotgun cock.wav");
+        showScore();
+    }
+
+    if (keySpawned) {
+        float dx = myCam->eye.x - keyPos.x;
+        float dz = myCam->eye.z - keyPos.z;
+        if (dx * dx + dz * dz < keyGrab * keyGrab) {
+            keySpawned = false;
+            hasKey = true;
+            myLvl->exitOpen = true;     //exit tile turns green
+            mySnd->playSnd("sound/weapon up.wav");
+            showScore();
+        }
+    }
+}
+
+void _Scene::drawKey() {
+    if (!keySpawned || !keyMdl->scene) return;
+
+    aiVector3D sz = keyMdl->bbMax - keyMdl->bbMin;
+    aiVector3D mid = (keyMdl->bbMin + keyMdl->bbMax) * 0.5f;
+    float tallest = sz.x;   //largest side becomes keyH
+    if (sz.y > tallest) tallest = sz.y;
+    if (sz.z > tallest) tallest = sz.z;
+    if (tallest < 0.0001f) return;
+
+    glPushMatrix();
+    glTranslatef(keyPos.x, keyPos.y + keyH * 0.5 + 0.4 + 0.15 * sin(keySpin * PI / 90.0), keyPos.z);    //floats and bobs
+    glRotatef(keySpin, 0, 1, 0);
+    glScalef(keyH / tallest, keyH / tallest, keyH / tallest);
+    glTranslatef(-mid.x, -mid.y, -mid.z);   //center the model on the point
+
+    glColor3f(1.0, 1.0, 1.0);
+    glEnable(GL_ALPHA_TEST);    //pixel-art texture: drop see-through pixels
+    glAlphaFunc(GL_GREATER, 0.5f);
+    keyMdl->recursive_render(keyMdl->scene, keyMdl->scene->mRootNode);
+    glDisable(GL_ALPHA_TEST);
+    glPopMatrix();
+}
+
 void _Scene::pressBtn() {
     if (tpTimer > 0) return;    //already teleporting
     if (!myLvl->onExit(myCam->eye.x, myCam->eye.z)) return;
     if (!myLvl->facingBtn(myCam->eye, myCam->des)) return;
+    if (!hasKey) {      //locked: Doom's "oof" when using a door without the key
+        mySnd->playSnd("sound/player umf.wav");
+        return;
+    }
 
     tpTimer = tpDelay;
     myLvl->tpCharge = 0.001;    //exit tile starts pulsing
@@ -530,6 +600,9 @@ void _Scene::showScore() {
     string title = "Doom and Gloom | Level " + to_string(myLvl->lvlNum + 1) +
                    " | Ammo " + to_string(myPly->ammo) +
                    " | Kills " + to_string(score);
+    if (hasKey) title += " | Keycard: go to the exit";
+    else if (keySpawned) title += " | Keycard dropped";
+    else title += " | Enemies left " + to_string(enemiesLeft());
     SetWindowTextA(hWndCopy, title.c_str());
 }
 

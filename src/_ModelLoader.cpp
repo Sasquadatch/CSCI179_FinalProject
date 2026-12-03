@@ -34,6 +34,29 @@ void _ModelLoader::modelInit(const char* fileName, const char* skin)
         }
     }
     if (radius > 0.0001f) unitScale = 1.0f / radius;
+
+    bbMin = aiVector3D(1e10f, 1e10f, 1e10f);
+    bbMax = aiVector3D(-1e10f, -1e10f, -1e10f);
+    calcBounds(scene->mRootNode, aiMatrix4x4());
+}
+
+void _ModelLoader::calcBounds(const aiNode* nd, const aiMatrix4x4& parent)
+{
+    aiMatrix4x4 m = parent * nd->mTransformation;
+
+    for (unsigned int n = 0; n < nd->mNumMeshes; ++n) {
+        const aiMesh* mesh = scene->mMeshes[nd->mMeshes[n]];
+        for (unsigned int v = 0; v < mesh->mNumVertices; ++v) {
+            aiVector3D p = m * mesh->mVertices[v];
+            if (p.x < bbMin.x) bbMin.x = p.x;
+            if (p.y < bbMin.y) bbMin.y = p.y;
+            if (p.z < bbMin.z) bbMin.z = p.z;
+            if (p.x > bbMax.x) bbMax.x = p.x;
+            if (p.y > bbMax.y) bbMax.y = p.y;
+            if (p.z > bbMax.z) bbMax.z = p.z;
+        }
+    }
+    for (unsigned int i = 0; i < nd->mNumChildren; ++i) calcBounds(nd->mChildren[i], m);
 }
 
 void _ModelLoader::recursive_render(const aiScene * sc, const aiNode * nd)

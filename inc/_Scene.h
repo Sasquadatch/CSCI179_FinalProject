@@ -43,6 +43,7 @@ class _Scene
 		_GameState* stateMngr = new _GameState();
 		_Player* myPly = new _Player();
 		_Level* myLvl = new _Level();
+		_ModelLoader* keyMdl = new _ModelLoader();	//keycard that unlocks the exit
 
 		_ModelLoader* objMdls[numObjTypes];	//one model per object type
 		_FallingObj myObjs[numObjs];
@@ -66,6 +67,14 @@ class _Scene
 		int score = 0;
 		int lastDieSnd = -1;	//last death sound played, so the same one doesn't repeat twice in a row
 		bool musicOn = false;	//initGL runs again after the F1 toggle
+		//keycard: drops where the last enemy dies, picking it up unlocks the exit button
+		bool keySpawned = false;	//on the floor, waiting to be picked up
+		bool hasKey = false;	//picked up: the exit button works
+		vec3 keyPos;	//where it lies (floor height)
+		vec3 lastKill;	//where the last enemy died, the key drops here
+		float keySpin = 0;	//degrees, the key turns and bobs so it is easy to spot
+		float keyH = 1.0;	//height of the keycard in world units
+		float keyGrab = 1.5;	//pickup distance
 		float tpTimer = 0;	//> 0 while the exit teleport is counting down
 		float tpDelay = 3.0;	//seconds from pressing the button to the next level
 		float tpSndLead = 1.4;	//teleport.wav starts this long before the level changes (its length)
@@ -91,6 +100,9 @@ class _Scene
 		void updateGame();	//movement, falling objects, bullets, collisions
 		void drawGame();	//render the 3D world
 		void shoot();	//fire a bullet from the eyes of the player
+		int enemiesLeft();	//live enemies in the current level
+		void updateKey();	//drop the key when the level is clear, pick it up
+		void drawKey();
 		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
 		bool updateTeleport();	//count down, cancel when the player leaves the exit, true when it finished (stage clear)
 		void playDieSnd();	//random enemy death sound
