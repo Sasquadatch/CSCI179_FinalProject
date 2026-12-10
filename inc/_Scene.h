@@ -17,10 +17,12 @@
 #include<_enemySlow.h>
 #include<_Player.h>
 #include<_Level.h>
+#include<_Weapon.h>
 
 #define numObjs 14
 #define numObjTypes 3
-#define numBlt 20
+#define numBlt 40	//room for a few shotgun blasts in the air (7 pellets each)
+#define numWpn 2	//pistol, shotgun
 #define numDieSnds 3	//enemy death sounds to pick from
 #define numEnms 12	//most 'g'/'s' cells in one level (level 2 has 9)
 #define numEnemySlow 4	//most 'b' cells in one level (level 3 has 3)
@@ -44,6 +46,9 @@ class _Scene
 		_Player* myPly = new _Player();
 		_Level* myLvl = new _Level();
 		_ModelLoader* keyMdl = new _ModelLoader();	//keycard that unlocks the exit
+		_Weapon* myWpn[numWpn];	//first person weapons, index = weapon enum
+		_Anim3D wpnPickMdl;	//shotgun lying on the floor
+		_TexLdr wpnPickTex;
 
 		_ModelLoader* objMdls[numObjTypes];	//one model per object type
 		_FallingObj myObjs[numObjs];
@@ -75,6 +80,13 @@ class _Scene
 		float keySpin = 0;	//degrees, the key turns and bobs so it is easy to spot
 		float keyH = 1.0;	//height of the keycard in world units
 		float keyGrab = 1.5;	//pickup distance
+		//weapons: the player starts with the pistol, the shotgun lies on a 'w' cell
+		enum {PISTOL, SHOTGUN};
+		bool hasWpn[numWpn] = {true, false};
+		int curWpn = PISTOL;
+		bool wpnSpawned = false;	//shotgun pickup waiting on the floor
+		vec3 wpnPos;	//where it lies (floor height)
+		float wpnLen = 1.4;	//length of the pickup model in world units
 		float tpTimer = 0;	//> 0 while the exit teleport is counting down
 		float tpDelay = 3.0;	//seconds from pressing the button to the next level
 		float tpSndLead = 1.4;	//teleport.wav starts this long before the level changes (its length)
@@ -103,6 +115,10 @@ class _Scene
 		int enemiesLeft();	//live enemies in the current level
 		void updateKey();	//drop the key when the level is clear, pick it up
 		void drawKey();
+		void switchWpn(int);	//change weapon if the player has it
+		void nextWpn();	//Q: next weapon the player has
+		void updateWpnPickup();	//walk over the shotgun to take it
+		void drawWpnPickup();
 		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
 		bool updateTeleport();	//count down, cancel when the player leaves the exit, true when it finished (stage clear)
 		void playDieSnd();	//random enemy death sound

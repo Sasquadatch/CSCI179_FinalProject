@@ -14,6 +14,26 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
         mseCenter.x = mseCenter.y = 0;
 
         for (int i = 0; i < numObjTypes; i++) objMdls[i] = new _ModelLoader();
+        for (int i = 0; i < numWpn; i++) myWpn[i] = new _Weapon();
+        wpnPos.x = wpnPos.y = wpnPos.z = 0;
+
+        //pistol: Doom's is ~0.5 s per shot, one accurate bullet
+        _Weapon* p = myWpn[PISTOL];
+        p->name = "Pistol";
+        p->sound = "sound/pistol.wav";
+        p->fireFirst = 1; p->fireLast = 6;
+        p->fireDelay = 0.45f;
+        p->flashScale = 0.6f;
+
+        //shotgun: Doom's fires 7 pellets spread about 5.6 degrees left/right, ~1 s per shot
+        _Weapon* g = myWpn[SHOTGUN];
+        g->name = "Shotgun";
+        g->sound = "sound/shotgun.wav";
+        g->fireFirst = 1; g->fireLast = 14;    //fire + pump
+        g->fireDelay = 0.9f;
+        g->pellets = 7;
+        g->spreadH = 5.6f;
+        g->spreadV = 1.5f;
     }
     _Scene::~_Scene(){  //destructor
         delete myKbMs;
@@ -27,6 +47,7 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
         delete myPly;
         delete myLvl;
         delete keyMdl;
+        for (int i = 0; i < numWpn; i++) delete myWpn[i];
 
         for (int i = 0; i < numObjTypes; i++) delete objMdls[i];
         if (quadric) gluDeleteQuadric(quadric);
@@ -89,6 +110,16 @@ GLint _Scene::initGL() {
     objMdls[1]->modelInit("mdl/sphere.obj", "img/elmo.png");
     objMdls[2]->modelInit("mdl/pyramid.obj", "img/elmo.png");
     keyMdl->modelInit("mdl/Keycard_FBX/keycard.fbx", "mdl/Keycard_FBX/Key1.png");
+    myWpn[PISTOL]->initWeapon("mdl/Pistol/hud_pistol.md2", "mdl/Pistol/pistol.png",
+                              "mdl/Shotgun/hud_shotgun_MF.md2", "mdl/Pistol/GENERICMF.png");
+    myWpn[SHOTGUN]->initWeapon("mdl/Shotgun/hud_shotgun.md2", "mdl/Shotgun/hud_shotgun1.png",
+                               "mdl/Shotgun/hud_shotgun_MF.md2", "mdl/Shotgun/SHOTGUNMF.png");
+    wpnPickTex.loadTex("mdl/Shotgun/Gshotgun.png");
+    wpnPickMdl.modelInit("mdl/Shotgun/Gshotgun.md2", wpnPickTex.tex);
+    if (wpnPickMdl.md2) {
+        float len = wpnPickMdl.md2->maxB[0] - wpnPickMdl.md2->minB[0];    //lies along X
+        if (len > 0.0001f) wpnPickMdl.setScale(wpnLen / len);
+    }
     cout << "objects loaded" << endl;
 
     if (!musicOn) {
@@ -178,6 +209,8 @@ void _Scene::drawScene() {
 void _Scene::loadLevel(int n) {
     myPly->ammo = 50;       //fresh weapon every level
     myPly->fireTimer = 0;
+    for (int i = 0; i < numWpn; i++) myWpn[i]->reset();     //weapons back to idle, no flash left over
+    wpnSpawned = false;     //placed again below if the level has a 'w' cell
     for (int i = 0; i < numBlt; i++) myBlt[i].isLive = false;
     tpTimer = 0;    //a teleport in progress never carries over
     keySpawned = false;     //every level needs its own key
@@ -209,6 +242,13 @@ void _Scene::loadLevel(int n) {
                 enmHome[enmCount] = myLvl->cellPos(c, r);
                 enmHome[enmCount].y = groundY;
                 enmCount++;
+                break;
+            case 'w':   //shotgun pickup, only if the player doesn't have it yet
+                if (!hasWpn[SHOTGUN]) {
+                    wpnSpawned = true;
+                    wpnPos = myLvl->cellPos(c, r);
+                    wpnPos.y = groundY;
+                }
                 break;
             case 'b':   //brute: the slow 3-hit enemy
                 if (slowCount >= numEnemySlow) {
@@ -258,7 +298,11 @@ void _Scene::newGame() {
     myPly->isLive = true;
     myPly->hurtTimer = 0;
 
-    loadLevel(0);   //also resets ammo, fire delay and bullets
+    hasWpn[PISTOL] = true;     //start with the pistol only
+    hasWpn[SHOTGUN] = false;
+    curWpn = PISTOL;
+
+    loadLevel(0);   //also resets ammo, fire delay, bullets and places the shotgun pickup
 }
 
 void _Scene::updateGame() {
@@ -411,6 +455,7 @@ void _Scene::updateGame() {
     }
 
     updateKey();
+    updateWpnPickup();
 
     myPly->pos.x = myCam->eye.x;    //the camera is the player
     myPly->pos.y = groundY;
@@ -449,33 +494,89 @@ void _Scene::drawGame() {
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
     for (int i = 0; i < numEnemySlow; i++) { myEnmsSlow[i].drawEnms(deltaT); }
     drawKey();
+    drawWpnPickup();
 
     glDisable(GL_FOG);
+
+    myWpn[curWpn]->drawWeapon(deltaT, myCam);    //last: drawn on top of the world, fixed to the camera
 }
 
 void _Scene::shoot() {
-    if (myPly->fireTimer > 0 || myPly->ammo <= 0) return;
+    _Weapon* w = myWpn[curWpn];
+    if (myPly->fireTimer > 0 || myPly->ammo <= 0 || w->busy()) return;
 
-    for (int i = 0; i < numBlt; i++) {
+    vec3 aim;    //direction the player is facing
+    aim.x = (myCam->des.x - myCam->eye.x) / myCam->distance;
+    aim.y = (myCam->des.y - myCam->eye.y) / myCam->distance;
+    aim.z = (myCam->des.z - myCam->eye.z) / myCam->distance;
+
+    vec3 src;    //a little in front of and below the eye
+    src.x = myCam->eye.x + aim.x * 0.5;
+    src.y = myCam->eye.y + aim.y * 0.5 - 0.25;
+    src.z = myCam->eye.z + aim.z * 0.5;
+
+    int fired = 0;
+    for (int i = 0; i < numBlt && fired < w->pellets; i++) {
         if (myBlt[i].isLive) continue;
 
-        vec3 dir;    //direction the player is facing
-        dir.x = (myCam->des.x - myCam->eye.x) / myCam->distance;
-        dir.y = (myCam->des.y - myCam->eye.y) / myCam->distance;
-        dir.z = (myCam->des.z - myCam->eye.z) / myCam->distance;
-
-        vec3 src;    //a little in front of and below the eye
-        src.x = myCam->eye.x + dir.x * 0.5;
-        src.y = myCam->eye.y + dir.y * 0.5 - 0.25;
-        src.z = myCam->eye.z + dir.z * 0.5;
+        //each pellet gets its own random turn left/right and up/down (same formula as _Camera::rotateXY)
+        vec3 dir = aim;
+        if (w->spreadH > 0 || w->spreadV > 0) {
+            float yaw = (myCam->rot.x + w->spreadH * (2.0f * rand() / RAND_MAX - 1.0f)) * PI / 180.0;
+            float pitch = (myCam->rot.y + w->spreadV * (2.0f * rand() / RAND_MAX - 1.0f)) * PI / 180.0;
+            dir.x = cos(pitch) * sin(yaw);
+            dir.y = sin(pitch);
+            dir.z = -cos(pitch) * cos(yaw);
+        }
 
         myBlt[i].fire(src, dir);
-        myPly->ammo--;
-        myPly->fireTimer = 0.2;
-        mySnd->playSnd("sound/shotgun.wav");
-        showScore();
-        break;
+        fired++;
     }
+    if (fired == 0) return;    //every bullet still in the air
+
+    myPly->ammo--;     //one ammo per shot, not per pellet
+    myPly->fireTimer = w->fireDelay;   //Doom style: one shot per fire animation
+    w->fire();
+    mySnd->playSnd(w->sound);
+    showScore();
+}
+
+void _Scene::switchWpn(int n) {
+    if (n < 0 || n >= numWpn || !hasWpn[n] || n == curWpn) return;
+    curWpn = n;
+    myWpn[n]->raise();     //comes up from below the screen, can't fire until it's up
+    showScore();
+}
+
+void _Scene::nextWpn() {
+    for (int k = 1; k < numWpn; k++) {
+        int n = (curWpn + k) % numWpn;
+        if (hasWpn[n]) { switchWpn(n); return; }
+    }
+}
+
+void _Scene::updateWpnPickup() {
+    if (!wpnSpawned) return;
+    float dx = myCam->eye.x - wpnPos.x;
+    float dz = myCam->eye.z - wpnPos.z;
+    if (dx * dx + dz * dz < keyGrab * keyGrab) {
+        wpnSpawned = false;
+        hasWpn[SHOTGUN] = true;
+        switchWpn(SHOTGUN);    //Doom switches to a new weapon right away
+        mySnd->playSnd("sound/shotgun cock.wav");
+        showScore();
+    }
+}
+
+void _Scene::drawWpnPickup() {
+    if (!wpnSpawned || !wpnPickMdl.md2) return;
+
+    glPushMatrix();
+    glTranslatef(wpnPos.x, wpnPos.y + 0.5 + 0.15 * sin(keySpin * PI / 90.0) - wpnPickMdl.minY(), wpnPos.z);    //floats and bobs like the key
+    glRotatef(keySpin, 0, 1, 0);
+    glColor4f(1, 1, 1, 1);
+    wpnPickMdl.display(_Scene::deltaT);
+    glPopMatrix();
 }
 
 int _Scene::enemiesLeft() {
@@ -610,6 +711,7 @@ void _Scene::centerCursor(HWND hWnd) {
 void _Scene::showScore() {
     if (!hWndCopy) return;
     string title = "Doom and Gloom | Level " + to_string(myLvl->lvlNum + 1) +
+                   " | " + myWpn[curWpn]->name +
                    " | Ammo " + to_string(myPly->ammo) +
                    " | Kills " + to_string(score);
     if (hasKey) title += " | Keycard: go to the exit";
@@ -631,6 +733,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             myKbMs->keyDown();
             if (prevState == PLAYING && wParam >= '1' && wParam <= '3') loadLevel(wParam - '1');   //level select (debug)
             if (prevState == PLAYING && wParam == 'F' && !(lParam & 0x40000000)) pressBtn();   //exit button
+            if (prevState == PLAYING && wParam == 'Q' && !(lParam & 0x40000000)) nextWpn();   //switch weapon
             if (prevState == PLAYING && wParam == 'R' && !(lParam & 0x40000000)) {   //roof on/off (prototype)
                 myLvl->roofOn = !myLvl->roofOn;
                 myLvl->buildList();
