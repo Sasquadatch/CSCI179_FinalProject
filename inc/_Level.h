@@ -20,7 +20,7 @@ public:
 	int lvlNum = 0;	//0..numLvls-1
 	bool exitOpen = false;	//true when all enemies are dead
 	GLuint lvlList = 0;	//display list: floor, walls and roof
-	bool roofOn = true;	//prototype: ceiling over every floor cell, R toggles it
+	bool roofOn = true;	//ceiling over every floor cell
 	float roofShade = 0.6;	//roof is darker than the walls so it reads as a ceiling
 
 	//exit button: on the wall next to the X tile, F while standing on X starts the teleport

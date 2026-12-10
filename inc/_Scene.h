@@ -23,6 +23,7 @@
 #define numObjTypes 3
 #define numBlt 40	//room for a few shotgun blasts in the air (7 pellets each)
 #define numWpn 2	//pistol, shotgun
+#define numAmmoPck 6	//most 'a' cells (shell boxes) in one level
 #define numDieSnds 3	//enemy death sounds to pick from
 #define numEnms 12	//most 'g'/'s' cells in one level (level 2 has 9)
 #define numEnemySlow 4	//most 'b' cells in one level (level 3 has 3)
@@ -87,6 +88,14 @@ class _Scene
 		bool wpnSpawned = false;	//shotgun pickup waiting on the floor
 		vec3 wpnPos;	//where it lies (floor height)
 		float wpnLen = 1.4;	//length of the pickup model in world units
+		//shell boxes on 'a' cells: the only way to get more shotgun ammo (it carries over between levels)
+		_Anim3D ammoMdl;
+		_TexLdr ammoTex;
+		vec3 ammoPos[numAmmoPck];	//floor point of each box in the current level
+		bool ammoLive[numAmmoPck];	//still on the floor
+		int ammoCount = 0;	//boxes placed by the current level
+		int shellsPerBox = 20;	//Doom's box of shells
+		float ammoScale = 0.05f;	//Doom units -> world (the player's eyes are 41 Doom units up, 2 here)
 		float tpTimer = 0;	//> 0 while the exit teleport is counting down
 		float tpDelay = 3.0;	//seconds from pressing the button to the next level
 		float tpSndLead = 1.4;	//teleport.wav starts this long before the level changes (its length)
@@ -118,7 +127,10 @@ class _Scene
 		void switchWpn(int);	//change weapon if the player has it
 		void nextWpn();	//Q: next weapon the player has
 		void updateWpnPickup();	//walk over the shotgun to take it
+		void reloadWpn();	//R: reload the current weapon
 		void drawWpnPickup();
+		void updateAmmoPickups();	//walk over a shell box to take it
+		void drawAmmoPickups();
 		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
 		bool updateTeleport();	//count down, cancel when the player leaves the exit, true when it finished (stage clear)
 		void playDieSnd();	//random enemy death sound
