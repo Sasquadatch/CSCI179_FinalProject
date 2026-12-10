@@ -23,8 +23,10 @@ public:
 	void refill(int newReserve);	//full magazine and this much reserve
 	int addAmmo(int n);	//into the reserve, up to maxAmmo in total, returns how many fit
 	bool startReload();	//false if full, already reloading or no reserve
-	int updateWeapon(float deltaT);	//reload timer and auto reload, returns a RELOAD_ event
-	enum {RELOAD_NONE, RELOAD_STARTED, RELOAD_DONE};
+	void stopReload();	//one shell at a time: stop after the shell going in now
+	bool updateWeapon(float deltaT);	//reload and auto reload, true when the ammo shown changed
+	enum {RL_NONE, RL_DIP_OUT, RL_LOAD, RL_EXIT};	//reload phases
+	void beginLoad();	//reload model in view: first shell, or the whole magazine reload
 	void drawWeapon(float deltaT, _Camera* cam);	//call last in drawGame, after the world
 
 	_Anim3D gun, flash, reloadMdl;
@@ -46,11 +48,18 @@ public:
 	int startReserve = 0;	//reserve given with the weapon when it is picked up
 	int maxAmmo = 0;	//most rounds carried, magazine + reserve (0 = no limit)
 	bool infiniteReserve = false;	//reloading never runs out (pistol)
-	float reloadTime = 1.4f;	//seconds for the whole reload
+	float reloadTime = 1.4f;	//magazine reload: seconds for the whole reload
 	bool reloadDip = false;	//reload model's first frame doesn't match idle: dip out and back in to hide the jump
-	float dipTime = 0.15f;	//seconds for each half of the dip
-	const char* reloadSound = nullptr;	//played when the reload starts
-	const char* reloadEndSound = nullptr;	//played when it finishes
+	float dipTime = 0.2f;	//seconds for each half of the dip
+	const char* reloadSound = nullptr;	//magazine: when the reload starts; one shell at a time: each shell
+	const char* reloadEndSound = nullptr;	//magazine: when it finishes; one shell at a time: the closing pump
+
+	//one shell at a time (shotgun): loop the load frames once per shell, then play the exit frames
+	bool perShell = false;
+	int loadFirst = 0, loadLast = 0;	//reload model frames for one shell
+	int exitFirst = 0, exitLast = 0;	//reload model frames back to the ready pose
+	float shellTime = 0.5f;	//seconds per shell
+	float exitTime = 0.4f;
 
 	//placement, picked with preview renders of the game's camera (45 degree fov, near plane 0.3)
 	float viewScale = 0.03f;	//file units -> eye space units
@@ -61,14 +70,17 @@ public:
 	float bobX = 0.04f, bobY = 0.03f;	//weapon sway while walking, scaled by the camera's bob
 	float flashTime = 0.1f;	//seconds the flash stays visible
 	float raiseTime = 0.25f;	//seconds to come up after switching
-	float raiseDrop = 0.3f;	//how far below its spot it starts
+	float raiseDrop = 0.85f;	//how far below its spot it starts: fully out of view (measured 0.76 for both guns)
 
 	bool firing = false;
 	float flashTimer = 0;
 	float raiseTimer = 0;
-	bool reloading = false;
-	float reloadTimer = 0;	//seconds left in the reload
-	bool reloadAnimOn = false;	//reload model is showing (after the dip, if any)
+	bool reloading = false;	//phase != RL_NONE
+	int phase = RL_NONE;
+	float phaseTimer = 0;	//seconds left in the phase (or in the current shell)
+	float riseTimer = 0;	//reload model coming back up after the dip out
+	bool stopReq = false;	//fire pressed during a shell reload
+	const char* sndOut = nullptr;	//sound for _Scene to play (and clear)
 	float flashTip[3] = {0, 0, 0};	//barrel tip, gun file units (set in initWeapon)
 	float flashMid[3] = {0, 0, 0};	//centre of the flash model, file units
 };

@@ -41,9 +41,13 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
         g->magSize = 8;
         g->startReserve = 24;          //comes with the gun when it is picked up
         g->maxAmmo = 50;               //Doom's shell limit
-        g->reloadTime = 1.4f;          //13 frame reload at ~9 fps
+        g->perShell = true;            //one shell at a time, like most Doom shotgun reloads
+        g->loadFirst = 0; g->loadLast = 7;     //shotgunreload.md2: shell goes in at frames 6-7
+        g->exitFirst = 8; g->exitLast = 12;    //back to the ready pose
+        g->shellTime = 0.5f;
+        g->exitTime = 0.4f;
         g->reloadDip = true;           //the reload's first frame doesn't match the idle pose
-        g->reloadSound = "sound/shotgun reload.wav";
+        g->reloadSound = "sound/shotgun reload.wav";     //each shell
         g->reloadEndSound = "sound/shotgun cock.wav";
     }
     _Scene::~_Scene(){  //destructor
@@ -488,10 +492,11 @@ void _Scene::updateGame() {
     updateAmmoPickups();
 
     _Weapon* w = myWpn[curWpn];
-    int ev = w->updateWeapon(_Scene::deltaT);     //reload timer, auto reload on an empty magazine
-    if (ev == _Weapon::RELOAD_STARTED && w->reloadSound) mySnd->playSnd(w->reloadSound);
-    if (ev == _Weapon::RELOAD_DONE && w->reloadEndSound) mySnd->playSnd(w->reloadEndSound);
-    if (ev != _Weapon::RELOAD_NONE) showScore();
+    if (w->updateWeapon(_Scene::deltaT)) showScore();     //reload, auto reload on an empty magazine
+    if (w->sndOut) {   //reload sound the weapon asked for
+        mySnd->playSnd(w->sndOut);
+        w->sndOut = nullptr;
+    }
 
     myPly->pos.x = myCam->eye.x;    //the camera is the player
     myPly->pos.y = groundY;
@@ -540,6 +545,10 @@ void _Scene::drawGame() {
 
 void _Scene::shoot() {
     _Weapon* w = myWpn[curWpn];
+    if (w->reloading) {    //shotgun: stop loading after this shell, then it can fire
+        w->stopReload();
+        return;
+    }
     if (myPly->fireTimer > 0 || !w->canFire()) return;    //empty magazine reloads by itself (updateGame)
 
     vec3 aim;    //direction the player is facing
@@ -581,7 +590,10 @@ void _Scene::shoot() {
 void _Scene::reloadWpn() {
     _Weapon* w = myWpn[curWpn];
     if (!w->startReload()) return;     //full, already reloading, mid shot or no reserve
-    if (w->reloadSound) mySnd->playSnd(w->reloadSound);
+    if (w->sndOut) {
+        mySnd->playSnd(w->sndOut);
+        w->sndOut = nullptr;
+    }
     showScore();
 }
 

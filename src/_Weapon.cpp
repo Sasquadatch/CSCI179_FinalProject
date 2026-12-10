@@ -52,16 +52,20 @@ void _Weapon::initReload(const char* mdl, const char* skin)
 {
 	reloadTex.loadTex(skin);
 	reloadMdl.modelInit(mdl, reloadTex.tex);
-	hasReloadMdl = (reloadMdl.md2 != nullptr);	//load failed: fall back to the dip
+	hasReloadMdl = (reloadMdl.md2 != nullptr);	//load failed: fall back to lowering the gun
 	if (!hasReloadMdl) return;
 
 	float m = mirror ? -1.0f : 1.0f;
 	reloadMdl.setScale3(viewScale, viewScale, m * viewScale);	//same placement as the gun
+}
 
-	//every frame once, timed to end with the reload (after the dip out, if any)
-	int last = reloadMdl.frameCount() - 1;
-	float animTime = reloadTime - (reloadDip ? dipTime : 0);
-	reloadMdl.setRange(0, last, false, (last > 0 && animTime > 0) ? last / animTime : 8.0f);
+//play reload model frames first..last once, over len seconds (the range is set per phase)
+static void playOnce(_Anim3D& a, int first, int last, float len)
+{
+	if (!a.md2) return;
+	if (last >= a.frameCount()) last = a.frameCount() - 1;
+	a.setRange(first, last, false, (last > first && len > 0) ? (last - first) / len : 8.0f);
+	a.resetAnim();	//same range again (next shell) wouldn't restart by itself
 }
 
 void _Weapon::fire()
@@ -79,9 +83,10 @@ void _Weapon::reset()
 	firing = false;
 	flashTimer = 0;
 	raiseTimer = 0;
-	reloading = false;	//a reload cut short gives no rounds
-	reloadTimer = 0;
-	reloadAnimOn = false;
+	reloading = false;	//cut short: a magazine gives nothing, shells already in stay in
+	phase = RL_NONE;
+	phaseTimer = riseTimer = 0;
+	stopReq = false;
 }
 
 void _Weapon::raise()
@@ -124,36 +129,83 @@ bool _Weapon::startReload()
 	if (!infiniteReserve && reserve <= 0) return false;
 
 	reloading = true;
-	reloadTimer = reloadTime;
-	reloadAnimOn = false;	//the reload model restarts when it first shows (drawWeapon)
+	stopReq = false;
+	riseTimer = 0;
+	if (reloadDip) {	//idle gun dips out of view first
+		phase = RL_DIP_OUT;
+		phaseTimer = dipTime;
+	}
+	else beginLoad();
+	if (!perShell) sndOut = reloadSound;	//one shell at a time: the sound goes with each shell
 	return true;
 }
 
-int _Weapon::updateWeapon(float deltaT)
+void _Weapon::beginLoad()
+{
+	phase = RL_LOAD;
+	phaseTimer = perShell ? shellTime : reloadTime - (reloadDip ? dipTime : 0);
+	if (perShell) playOnce(reloadMdl, loadFirst, loadLast, shellTime);
+	else playOnce(reloadMdl, 0, reloadMdl.frameCount() - 1, phaseTimer);
+}
+
+void _Weapon::stopReload()
+{
+	if (perShell && phase == RL_LOAD && mag > 0) stopReq = true;	//finish this shell, then close up
+}
+
+bool _Weapon::updateWeapon(float deltaT)
 {
 	if (firing && gun.isFinished()) {	//fire animation done: back to idle
 		gun.setFrame(idleFrame);
 		firing = false;
 	}
 
-	if (reloading) {
-		reloadTimer -= deltaT;
-		if (reloadTimer > 0) return RELOAD_NONE;
+	if (!reloading) {	//empty magazine: reload by itself once the last shot's animation is done
+		return (mag == 0 && raiseTimer <= 0 && startReload());
+	}
 
-		int take = magSize - mag;	//move rounds from the reserve into the magazine
+	if (riseTimer > 0) riseTimer -= deltaT;
+	phaseTimer -= deltaT;
+	if (phaseTimer > 0) return false;
+
+	if (phase == RL_DIP_OUT) {	//out of view: swap to the reload model, which comes back up
+		beginLoad();
+		riseTimer = dipTime;
+		return false;
+	}
+
+	if (phase == RL_LOAD && perShell) {	//one shell in
+		mag++;
+		if (!infiniteReserve) reserve--;
+		sndOut = reloadSound;
+		bool more = mag < magSize && (infiniteReserve || reserve > 0) && !stopReq;
+		if (more) {
+			phaseTimer += shellTime;
+			playOnce(reloadMdl, loadFirst, loadLast, shellTime);
+		}
+		else {	//close up: back to the ready pose
+			phase = RL_EXIT;
+			phaseTimer = exitTime;
+			playOnce(reloadMdl, exitFirst, exitLast, exitTime);
+		}
+		return true;
+	}
+
+	if (phase == RL_EXIT) {	//shell reload finished: back in the ready pose, pump sound
+		sndOut = reloadEndSound;
+	}
+	else {	//magazine reload finished: fill it from the reserve
+		int take = magSize - mag;
 		if (!infiniteReserve && take > reserve) take = reserve;
 		mag += take;
 		if (!infiniteReserve) reserve -= take;
-
-		reloading = false;
-		reloadTimer = 0;
-		reloadAnimOn = false;
-		return RELOAD_DONE;
+		sndOut = reloadEndSound;
 	}
-
-	//empty magazine: reload by itself once the last shot's animation is done
-	if (mag == 0 && raiseTimer <= 0 && startReload()) return RELOAD_STARTED;
-	return RELOAD_NONE;
+	reloading = false;
+	phase = RL_NONE;
+	phaseTimer = riseTimer = 0;
+	if (!hasReloadMdl) raiseTimer = raiseTime;	//no reload model: the gun comes back up
+	return true;
 }
 
 void _Weapon::drawWeapon(float deltaT, _Camera* cam)
@@ -176,24 +228,14 @@ void _Weapon::drawWeapon(float deltaT, _Camera* cam)
 	float ph = cam->bobPhase * 0.5f;
 	float drop = (raiseTime > 0) ? raiseDrop * raiseTimer / raiseTime : 0;
 
-	//reload: the reload model, or the gun dipping down and back up when there is none
+	//reload: the idle gun dips out, the reload model comes back up (or the gun stays down without one)
 	bool showReload = false;
 	if (reloading) {
-		float e = reloadTime - reloadTimer;	//seconds into the reload
-		if (!hasReloadMdl) {
-			float half = reloadTime * 0.5f;
-			drop += raiseDrop * (e < half ? e / half : reloadTimer / half);
-		}
-		else if (reloadDip && e < dipTime) {	//idle gun dips out of view
-			drop += raiseDrop * e / dipTime;
-		}
+		if (phase == RL_DIP_OUT) drop += raiseDrop * (1 - phaseTimer / dipTime);
+		else if (!hasReloadMdl) drop += raiseDrop;
 		else {
 			showReload = true;
-			if (!reloadAnimOn) {	//start the reload animation as it comes into view
-				reloadMdl.resetAnim();
-				reloadAnimOn = true;
-			}
-			if (reloadDip && e < 2 * dipTime) drop += raiseDrop * (1 - (e - dipTime) / dipTime);	//and back in
+			if (riseTimer > 0) drop += raiseDrop * riseTimer / dipTime;
 		}
 	}
 	glTranslatef(offset.x + cam->bobAmount * bobX * cos(ph),
