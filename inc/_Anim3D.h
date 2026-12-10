@@ -8,7 +8,10 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 #include <_TexLdr.h>
+#include <_Md2.h>
 #include <algorithm>
+#include <memory>
+#include <string>
 
 #ifndef max
 #define max(a,b) (((a) > (b)) ? (a) : (b))
@@ -40,7 +43,25 @@ public:
     void recursive_render(const aiScene* sc, const aiNode* nd, int specificFrame = -1);
     void display(float deltaT);
 
+    // --- Keyframe (.md2 / .md3) playback. modelInit picks this path from the file extension. ---
+    // Assimp is still used for every other format; these calls do nothing for Assimp models.
+    void setRange(int first, int last, bool loop = true, float fps = 8.0f);   //frames to play; restarts only if the range changed
+    bool setSequence(const char* namePrefix, bool loop = true, float fps = 8.0f);   //by frame name, e.g. "walk"; false if not found
+    void setFrame(int frame);           //hold one frame
+    void resetAnim();                   //back to the first frame of the range
+    bool isFinished() const;            //non-looping range has reached its last frame
+    int  frameCount() const;            //frames in the file (0 for Assimp models)
+    bool isKeyframe() const { return md2 != nullptr; }
+
+    void setScale(float s);                         //uniform world scale (default 1/45: the Imp is about 2 units tall)
+    void setScale3(float x, float y, float z);      //per-axis, game axes (y = up)
+    void setHeight(float worldHeight);              //scale so frame 0 is this tall
+    float modelHeight() const;                      //frame 0 height in file units (0 if none)
+    float minY() const;                             //lowest point of frame 0 after scaling (translate by -minY() to stand it on the floor)
+    void setTexture(GLuint id) { texID = id; }      //swap skin (e.g. a death skin) without reloading
+
     GLuint texID;
+    std::shared_ptr<Md2Model> md2;      //shared, CPU-only frame data (null for Assimp models)
 
 private:
     const aiScene* scene;
@@ -60,4 +81,13 @@ private:
 
     // VBO storage mapped 1:1 with scene->mMeshes
     std::vector<MeshVBO> meshVBOs;
+
+    // Keyframe playback state (per instance)
+    void displayKeyframe(float deltaT);
+    int   animFirst = 0, animLast = 0;
+    bool  animLoop = true;
+    float animFps = 8.0f;
+    bool  animDone = false;
+    float kfScale[3] = {1.0f / 45.0f, 1.0f / 45.0f, 1.0f / 45.0f};
+    std::vector<float> kfPos, kfNrm;    //blended frame, sized once
 };

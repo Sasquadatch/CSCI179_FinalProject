@@ -33,7 +33,31 @@ _Anim3D::~_Anim3D()
     delete myTex;
 }
 
+static bool isKeyframeFile(const char* fileName) {
+    std::string f(fileName);
+    size_t dot = f.find_last_of('.');
+    if (dot == std::string::npos) return false;
+    std::string ext = f.substr(dot);
+    for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+    return ext == ".md2" || ext == ".md3";
+}
+
 void _Anim3D::modelInit(const char* fileName, GLuint ID) {
+    texID = ID;
+
+    // .md2/.md3: Assimp would only load frame 0, so use the keyframe loader (all frames kept)
+    if (isKeyframeFile(fileName)) {
+        md2 = Md2Model::loadShared(fileName);  //parsed once, shared by every instance using this file
+        if (!md2) {
+            std::cerr << "Error loading model: " << fileName << std::endl;
+            return;
+        }
+        animFirst = animLast = -1;  //force setRange to apply
+        setRange(0, md2->numFrames() - 1, true, 8.0f);
+        return;
+    }
+    md2.reset();
+
     scene = aiImportFile(fileName,
         aiProcess_Triangulate |
         aiProcess_GenSmoothNormals |
@@ -121,6 +145,18 @@ void _Anim3D::modelInit(const char* fileName, GLuint ID) {
 }
 
 void _Anim3D::modelInit(const _Anim3D& source) {
+    if (source.md2) {   //keyframe model: share the frame data, keep our own playback state
+        md2 = source.md2;
+        texID = source.texID;
+        for (int k = 0; k < 3; k++) kfScale[k] = source.kfScale[k];
+        animFirst = source.animFirst;
+        animLast = source.animLast;
+        animLoop = source.animLoop;
+        animFps = source.animFps;
+        resetAnim();
+        return;
+    }
+    md2.reset();
     // Point at the already-loaded scene, buffers and texture instead of loading them again
     scene = source.scene;
     texID = source.texID;
@@ -294,6 +330,10 @@ void _Anim3D::recursive_render(const aiScene* sc, const aiNode* nd, int specific
 }
 
 void _Anim3D::display(float deltaT) {
+    if (md2) {
+        displayKeyframe(deltaT);
+        return;
+    }
     if (scene) {
         glEnable(GL_TEXTURE_2D);
         glBindTexture(GL_TEXTURE_2D, texID);
@@ -311,4 +351,144 @@ void _Anim3D::display(float deltaT) {
 
         glPopMatrix();
     }
+}
+
+// ---------------- Keyframe (.md2 / .md3) playback ----------------
+
+void _Anim3D::setRange(int first, int last, bool loop, float fps) {
+    if (!md2) return;
+    int n = md2->numFrames();
+    if (first > last) std::swap(first, last);
+    first = (first < 0) ? 0 : (first > n - 1 ? n - 1 : first);
+    last = (last < 0) ? 0 : (last > n - 1 ? n - 1 : last);
+
+    bool changed = (first != animFirst || last != animLast || loop != animLoop);
+    animFirst = first;
+    animLast = last;
+    animLoop = loop;
+    animFps = (fps > 0.0f) ? fps : 8.0f;
+    if (changed) resetAnim();   //calling this every frame with the same range is harmless
+}
+
+bool _Anim3D::setSequence(const char* namePrefix, bool loop, float fps) {
+    int first, last;
+    if (!md2 || !md2->findSequence(namePrefix, first, last)) {
+        std::cout << "Animation \"" << namePrefix << "\" not found in " << (md2 ? md2->path : std::string("(no keyframe model)")) << std::endl;
+        return false;
+    }
+    setRange(first, last, loop, fps);
+    return true;
+}
+
+void _Anim3D::setFrame(int frame) {
+    setRange(frame, frame, false, animFps);
+}
+
+void _Anim3D::resetAnim() {
+    currentAnimTime = 0.0f;
+    animDone = false;
+}
+
+bool _Anim3D::isFinished() const {
+    return md2 && !animLoop && animDone;
+}
+
+int _Anim3D::frameCount() const {
+    return md2 ? md2->numFrames() : 0;
+}
+
+void _Anim3D::setScale(float s) {
+    kfScale[0] = kfScale[1] = kfScale[2] = s;
+}
+
+void _Anim3D::setScale3(float x, float y, float z) {
+    kfScale[0] = x;
+    kfScale[1] = y;
+    kfScale[2] = z;
+}
+
+float _Anim3D::modelHeight() const {
+    return md2 ? md2->maxB[1] - md2->minB[1] : 0.0f;
+}
+
+float _Anim3D::minY() const {
+    return md2 ? md2->minB[1] * kfScale[1] : 0.0f;
+}
+
+void _Anim3D::setHeight(float worldHeight) {
+    float h = modelHeight();
+    if (h > 0.0001f) setScale(worldHeight / h);
+}
+
+void _Anim3D::displayKeyframe(float deltaT) {
+    const Md2Model& m = *md2;
+    if (m.numVerts == 0 || m.indices.empty()) return;
+
+    // --- Pick the two frames to blend ---
+    currentAnimTime += deltaT;
+    int count = animLast - animFirst + 1;
+    float t = currentAnimTime * animFps;
+    int i, j;
+    float blend;
+    if (animLoop) {
+        i = (int)std::floor(t) % count;
+        j = (i + 1) % count;
+        blend = t - std::floor(t);
+    }
+    else if (t >= count - 1) {  //play once, then hold the last frame
+        i = j = count - 1;
+        blend = 0.0f;
+        animDone = true;
+    }
+    else {
+        i = (int)std::floor(t);
+        j = i + 1;
+        blend = t - std::floor(t);
+    }
+    const Md2Frame& fa = m.frames[animFirst + i];
+    const Md2Frame& fb = m.frames[animFirst + j];
+
+    // --- Blend positions and normals into this instance's scratch buffers ---
+    size_t n = (size_t)m.numVerts * 3;
+    kfPos.resize(n);
+    kfNrm.resize(n);
+    for (size_t k = 0; k < n; k++) kfPos[k] = fa.positions[k] + (fb.positions[k] - fa.positions[k]) * blend;
+    for (size_t v = 0; v < n; v += 3) {
+        float x = fa.normals[v] + (fb.normals[v] - fa.normals[v]) * blend;
+        float y = fa.normals[v + 1] + (fb.normals[v + 1] - fa.normals[v + 1]) * blend;
+        float z = fa.normals[v + 2] + (fb.normals[v + 2] - fa.normals[v + 2]) * blend;
+        float len = std::sqrt(x * x + y * y + z * z);
+        if (len < 1e-8f) { x = 0; y = 1; z = 0; len = 1; }
+        kfNrm[v] = x / len;
+        kfNrm[v + 1] = y / len;
+        kfNrm[v + 2] = z / len;
+    }
+
+    // --- Draw from client-side arrays (no GL objects to lose when the context is recreated) ---
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT);
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, texID);
+    glEnable(GL_NORMALIZE);     //glScalef below would otherwise scale the normals and break lighting
+
+    glPushMatrix();
+    glScalef(kfScale[0], kfScale[1], kfScale[2]);
+
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glEnableClientState(GL_NORMAL_ARRAY);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glVertexPointer(3, GL_FLOAT, 0, kfPos.data());
+    glNormalPointer(GL_FLOAT, 0, kfNrm.data());
+    glTexCoordPointer(2, GL_FLOAT, 0, m.texCoords.data());
+
+    glDrawElements(GL_TRIANGLES, (GLsizei)m.indices.size(), GL_UNSIGNED_INT, m.indices.data());
+
+    glDisableClientState(GL_VERTEX_ARRAY);
+    glDisableClientState(GL_NORMAL_ARRAY);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+
+    glPopMatrix();
+    glPopAttrib();
 }
