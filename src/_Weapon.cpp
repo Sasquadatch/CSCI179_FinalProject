@@ -68,6 +68,16 @@ static void playOnce(_Anim3D& a, int first, int last, float len)
 	a.resetAnim();	//same range again (next shell) wouldn't restart by itself
 }
 
+void _Weapon::muzzleEye(float out[3])
+{
+	//same transform as drawWeapon: translate(offset), rotate 90 about Y, scale (s, s, +-s); sway and dips ignored
+	float s = viewScale, m = mirror ? -1.0f : 1.0f;
+	float tipX = flashTip[0] - 4;	//flashTip is 4 units past the barrel for the flash
+	out[0] = offset.x + m * flashTip[2] * s;
+	out[1] = offset.y + flashTip[1] * s;
+	out[2] = offset.z - tipX * s;
+}
+
 void _Weapon::fire()
 {
 	int frames = fireLast - fireFirst + 1;

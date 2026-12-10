@@ -561,6 +561,19 @@ void _Scene::shoot() {
     src.y = myCam->eye.y + aim.y * 0.5 - 0.25;
     src.z = myCam->eye.z + aim.z * 0.5;
 
+    //where the gun's muzzle is on screen, as a world point just past the near plane: the tracers start there
+    float me[3];
+    w->muzzleEye(me);
+    float k = (me[2] < -0.001f) ? 0.6f / -me[2] : 0.0f;    //same pixel on screen, 0.6 in front of the eye
+    float rx = -aim.z, rz = aim.x;    //camera right = aim x (0, 1, 0), level
+    float rl = sqrt(rx * rx + rz * rz);
+    if (rl > 0.0001f) { rx /= rl; rz /= rl; }
+    float ux = -rz * aim.y, uy = rz * aim.x - rx * aim.z, uz = rx * aim.y;    //camera up = right x aim
+    vec3 muz;
+    muz.x = myCam->eye.x + (rx * me[0] + ux * me[1] - aim.x * me[2]) * k;
+    muz.y = myCam->eye.y + (uy * me[1] - aim.y * me[2]) * k;
+    muz.z = myCam->eye.z + (rz * me[0] + uz * me[1] - aim.z * me[2]) * k;
+
     int fired = 0;
     for (int i = 0; i < numBlt && fired < w->pellets; i++) {
         if (myBlt[i].isLive) continue;
@@ -576,6 +589,9 @@ void _Scene::shoot() {
         }
 
         myBlt[i].fire(src, dir);
+        myBlt[i].visOff.x = muz.x - src.x;    //tracer drawn from the muzzle, hits still from src
+        myBlt[i].visOff.y = muz.y - src.y;
+        myBlt[i].visOff.z = muz.z - src.z;
         fired++;
     }
     if (fired == 0) return;    //every bullet still in the air

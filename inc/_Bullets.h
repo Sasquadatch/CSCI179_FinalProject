@@ -16,6 +16,8 @@ public:
 
 	vec3 pos;
 	vec3 dir;	//unit direction
+	vec3 visOff;	//tracer drawn shifted by this at the start (toward the gun's muzzle), hits still use pos
+	float blendDist = 6.0;	//units of flight until the tracer is back on the real path
 	col4 headCol;	//tracer colors
 	col4 tailCol;
 

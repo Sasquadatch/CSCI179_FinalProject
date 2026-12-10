@@ -28,6 +28,7 @@ public:
 	enum {RL_NONE, RL_DIP_OUT, RL_LOAD, RL_EXIT};	//reload phases
 	void beginLoad();	//reload model in view: first shell, or the whole magazine reload
 	void drawWeapon(float deltaT, _Camera* cam);	//call last in drawGame, after the world
+	void muzzleEye(float out[3]);	//barrel tip in eye space (x right, y up, -z forward), for the tracers
 
 	_Anim3D gun, flash, reloadMdl;
 	_TexLdr gunTex, flashTex, reloadTex;
