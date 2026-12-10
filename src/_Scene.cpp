@@ -101,29 +101,29 @@ GLint _Scene::initGL() {
 
     stateMngr->initState();     //menu pages
 
-    mySky->initBox();
-    mySky->myTex[0].loadTex("img/sky/front.jpg");
-    mySky->myTex[1].loadTex("img/sky/back.jpg");
-    mySky->myTex[2].loadTex("img/sky/top.jpg");
-    mySky->myTex[3].loadTex("img/sky/bottom.jpg");
-    mySky->myTex[4].loadTex("img/sky/left.jpg");
-    mySky->myTex[5].loadTex("img/sky/right.jpg");
+    //mySky->initBox();
+    //mySky->myTex[0].loadTex("img/sky/front.jpg");
+    //mySky->myTex[1].loadTex("img/sky/back.jpg");
+    //mySky->myTex[2].loadTex("img/sky/top.jpg");
+    //mySky->myTex[3].loadTex("img/sky/bottom.jpg");
+    //mySky->myTex[4].loadTex("img/sky/left.jpg");
+    //mySky->myTex[5].loadTex("img/sky/right.jpg");
 
     //box the player walks in, floor raised so the horizon sits on the walls
-    mySky->scl.x = mySky->scl.y = mySky->scl.z = worldSize;
-    mySky->pos.x = 0;
-    mySky->pos.y = groundY + worldSize * (0.5 - floorLevel);
-    mySky->pos.z = 0;
-    skyTop = groundY + worldSize * (1.0 - floorLevel);
+    //mySky->scl.x = mySky->scl.y = mySky->scl.z = worldSize;
+    //mySky->pos.x = 0;
+    //mySky->pos.y = groundY + worldSize * (0.5 - floorLevel);
+    //mySky->pos.z = 0;
+    //skyTop = groundY + worldSize * (1.0 - floorLevel);
 
-    groundTex->loadTex("img/grass.jpg");
+    //groundTex->loadTex("img/grass.jpg");
     myLvl->initLvl();   //wall and floor textures, before newGame loads level 1
 
     //pickup models (cube, sphere), used in M5
     cout << "loading objects..." << endl;
-    objMdls[0]->modelInit("mdl/cube.obj", "img/elmo.png");
-    objMdls[1]->modelInit("mdl/sphere.obj", "img/elmo.png");
-    objMdls[2]->modelInit("mdl/pyramid.obj", "img/elmo.png");
+    //objMdls[0]->modelInit("mdl/cube.obj", "img/elmo.png");
+    //objMdls[1]->modelInit("mdl/sphere.obj", "img/elmo.png");
+    //objMdls[2]->modelInit("mdl/pyramid.obj", "img/elmo.png");
     keyMdl->modelInit("mdl/Keycard_FBX/keycard.fbx", "mdl/Keycard_FBX/Key1.png");
     myWpn[PISTOL]->initWeapon("mdl/Pistol/hud_pistol.md2", "mdl/Pistol/pistol.png",
                               "mdl/Shotgun/hud_shotgun_MF.md2", "mdl/Pistol/GENERICMF.png");
