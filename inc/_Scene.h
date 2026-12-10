@@ -18,12 +18,13 @@
 #include<_Player.h>
 #include<_Level.h>
 #include<_Weapon.h>
+#include<_Particles.h>
 
 #define numObjs 14
 #define numObjTypes 3
 #define numBlt 40	//room for a few shotgun blasts in the air (7 pellets each)
 #define numWpn 2	//pistol, shotgun
-#define numAmmoPck 6	//most 'a' cells (shell boxes) in one level
+#define numAmmoPck 3	//most 'a' cells (shell boxes) in one level
 #define numDieSnds 3	//enemy death sounds to pick from
 #define numEnms 12	//most 'g'/'s' cells in one level (level 2 has 9)
 #define numEnemySlow 4	//most 'b' cells in one level (level 3 has 3)
@@ -50,6 +51,8 @@ class _Scene
 		_Weapon* myWpn[numWpn];	//first person weapons, index = weapon enum
 		_Anim3D wpnPickMdl;	//shotgun lying on the floor
 		_TexLdr wpnPickTex;
+		_LoadShdr* myShdr = new _LoadShdr();
+		_Particles* myPart = new _Particles();
 
 		_ModelLoader* objMdls[numObjTypes];	//one model per object type
 		_FallingObj myObjs[numObjs];
@@ -136,6 +139,9 @@ class _Scene
 		void playDieSnd();	//random enemy death sound
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title
+
+		bool isShowParticles = false;
+		float retainer = 0; //particle timer
 
 		static float deltaT;
 	private:

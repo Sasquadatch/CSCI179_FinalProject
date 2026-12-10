@@ -177,6 +177,10 @@ GLint _Scene::initGL() {
 
     }
 
+    //particles and shaders for the particles
+    //myPart->initParticles("img/part.jpeg");
+    //myPart->shd->initShdr("shdr/exp.vs", "shdr/exp.fs");
+
     newGame();
 
     cout << "initGL done" << endl;
@@ -394,6 +398,9 @@ void _Scene::updateGame() {
                     // Enemy dies for the rest of the level
                     myEnms[j].active = false;
                     lastKill = myEnms[j].pos;
+                    
+                    //particles activated
+                    //isShowParticles = true;
 
                     // Bullet disappears
                     myBlt[i].isLive = false;
@@ -437,6 +444,33 @@ void _Scene::updateGame() {
                         score++;
                         showScore();
                     }
+
+                    /* Particle code
+                    if (isShowParticles) {
+                        retainer += deltaT;
+                        if (retainer > 1.5) {
+                            isShowParticles = false;
+                            retainer = 0;
+                        }
+                        
+                                //glUseProgram(mypty->shd->program);
+
+                                //GLint projLoc = glGetUniformLocation(mypty->shd->program, "projection");
+                                //if (projLoc != -1) {
+                                //    glUniformMatrix4fv(projLoc, 1, GL_FALSE, projF);
+                                //}
+
+                                //GLint mvLoc = glGetUniformLocation(mypty->shd->program, "modelView");
+                                //if (mvLoc != -1) {
+                                //    glUniformMatrix4fv(mvLoc, 1, GL_FALSE, modelViewF);
+                                //}
+                            
+                        myPart->genParticles(mse);  //gen particles
+                        myPart->drawParticles();    //draw particles
+                        myPart->lifeTime(deltaT);   //update particls
+                        //glUseProgram(0);
+                    }
+                    */
 
                     break;
                 }

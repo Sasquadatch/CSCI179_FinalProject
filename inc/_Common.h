@@ -17,9 +17,25 @@
 
 using namespace irrklang;
 
+#ifndef max
+#define max(a,b)            (((a) > (b)) ? (a) : (b))
+#endif
+#ifndef min
+#define min(a,b)            (((a) < (b)) ? (a) : (b))
+#endif
+
+
+namespace {
+	inline float randFloat(float minVal, float maxVal) {
+		return minVal + (static_cast<float>(rand()) / static_cast<float>(RAND_MAX)) * (maxVal - minVal);
+	}
+}
+
+
 #define PI 3.14159
 #define GLEW_STATIC
 #define GRAVITY 9.81
+#define MAX_PARTICLES 3000
 
 typedef struct {
 	GLdouble x;
