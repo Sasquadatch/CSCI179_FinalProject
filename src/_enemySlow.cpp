@@ -34,20 +34,23 @@ void _enemySlow::initEnms(const char* idle, const char* walk)
 
 void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulkySpeed)
 {
-	// Calculate direction toward player
-	float dx = playerPos.x - pos.x;
-	float dz = playerPos.z - pos.z;
-
-	// Calculate distance on the ground (XZ plane)
-	float distance = sqrt(dx * dx + dz * dz);
-
 	// Distance at which the enemy stops: close enough to hit, a little further once it's attacking
 	// (so backing off a touch doesn't restart the attack before it lands)
 	float stopDistance = attacking ? attackRange + attackSlack : attackRange;
 
-	yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 	if (painTimer > 0) painTimer -= deltaT;
-	attacking = (distance <= stopDistance);
+
+	//the brain decides where to go and whether it is in reach (it still watches while flinching)
+	ai.think(deltaT, pos, bulkySpeed, stopDistance, painTimer > 0);
+	yaw = ai.yawDeg;
+
+	if (ai.justSpotted) {	//sight roar
+		sndOut = pickSnd(mancAtk, numMancAtk, lastAtkSnd);
+		sndIdle = false;
+		idleSndTimer = randSec(idleMin, idleMax);
+	}
+
+	attacking = ai.wantAttack;
 	landedHit = false;
 	if (attacking && painTimer <= 0) {	//attack clock runs with the attack animation (pain restarts both)
 		float prev = attackTime;
@@ -59,15 +62,18 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 	}
 	else attackTime = 0;
 
-	if (distance > stopDistance) {
+	if (painTimer > 0) {	//flinch in place
+		moving = false;
+		updateSounds(deltaT, attacking);
+		return;
+	}
 
-		float dirX = dx / distance;
-		float dirZ = dz / distance;
+	pos.x += ai.move.x;
+	pos.z += ai.move.z;
+	moving = ai.moving && !attacking;
 
-		pos.x += dirX * bulkySpeed * deltaT;
-		pos.z += dirZ * bulkySpeed * deltaT;
-
-		actionTrigger = (dx < 0) ? RUNL : RUNR;
+	if (moving) {
+		actionTrigger = (ai.move.x < 0) ? RUNL : RUNR;
 
 		// Walking animation
 		animTimer += deltaT;
@@ -152,7 +158,8 @@ void _enemySlow::drawEnms(float deltaT)
             if (painTimer > 0) body.setFrame(9);	//pain
             else if (attacking && attackTime < atkFrames / atkFps) body.setSequence("attack", true, atkFps);	//frames 6-8
             else if (attacking) body.setFrame(6);	//resting between attacks: hold the wind-up pose (the loop ends on it)
-            else body.setSequence("walk", true, 6);	//frames 0-5
+            else if (moving) body.setSequence("walk", true, 6);	//frames 0-5
+            else body.setFrame(0);	//standing (idle, or holding its ground): first walk frame
 
             //attack: frames 7 and 8 use the glowing skins (the setRange calls above only restart on a change)
             int f = attacking && painTimer <= 0 && attackTime < atkFrames / atkFps ? (int)(attackTime * atkFps) % atkFrames : 0;
@@ -246,6 +253,7 @@ void _enemySlow::takeHit(int dmg)
 		return;
 
 	health -= dmg;
+	ai.onHurt();	//knows where the shot came from
 
 	if (health <= 0) {
 		active = false;
@@ -301,6 +309,7 @@ void _enemySlow::resetModel()
 	attackTime = 0;
 	painTimer = 0;
 	wasPain = false;
+	moving = false;
 	if (use3D) {
 		body.setTexture(skin.tex);
 		body.setSequence("walk", true, 6);

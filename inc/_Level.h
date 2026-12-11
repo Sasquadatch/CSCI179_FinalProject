@@ -54,6 +54,10 @@ public:
 	bool isWall(float, float);	//x, z
 	bool isBlocked(float, float, float);	//x, z, radius
 	bool hasLOS(vec3, vec3);	//clear line between two points
+	bool clearWalk(vec3, vec3, float);	//a, b, radius: a body this wide can walk the straight line a -> b
+	bool cellOpen(int, int);	//col, row is inside the map and not a wall
+	void distFrom(int, int, int d[maxH][maxW]);	//col, row -> d: BFS steps to every cell, -1 = unreachable
+	int findPath(vec3, vec3, vec3*, int, int);	//from, to, out waypoints (cell centers), max points, tie-break preference 0..3 -> number of points
 	vec3 cellPos(int, int);	//col, row -> center of the cell on the floor
 	vec3 farCell(int);	//random open floor cell at least n steps from P (farthest cell if none)
 };

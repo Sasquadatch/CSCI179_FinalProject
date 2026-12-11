@@ -39,21 +39,27 @@ void _enemyFast::initEnms(const char* idle, const char* walk)
 void _enemyFast::update(float deltaT, vec3& playerPos,
 	vec3& lookAt, float fastSpeed)
 {
-	float dx = playerPos.x - pos.x;
-	float dz = playerPos.z - pos.z;
-
-	float distance = sqrt(dx * dx + dz * dz);
-
 	// Distance at which the imp stops: close enough to claw, a little further once it's swinging
 	// (so backing off a touch doesn't restart the swing before it lands)
 	float stopDistance = attacking ? attackRange + attackSlack : attackRange;
 
-	yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
-
 	if (painTimer > 0)
 		painTimer -= deltaT;
 
-	attacking = (distance <= stopDistance);
+	// Always move at least as fast as the fast enemy's base speed
+	float speed = (fastSpeed > moveSpeed) ? fastSpeed : moveSpeed;
+
+	//the brain decides where to go and whether it is in reach (it still watches while flinching)
+	ai.think(deltaT, pos, speed, stopDistance, painTimer > 0);
+	yaw = ai.yawDeg;
+
+	if (ai.justSpotted && painTimer <= 0) {	//sight screech
+		sndOut = pickSnd(impIdle, numImpIdle, lastIdleSnd);
+		sndIdle = false;
+		idleSndTimer = randSec(idleMin, idleMax);
+	}
+
+	attacking = ai.wantAttack;
 	landedHit = false;
 
 	if (attacking && painTimer <= 0) {	//attack clock runs with the swing animation (pain restarts both)
@@ -62,28 +68,25 @@ void _enemyFast::update(float deltaT, vec3& playerPos,
 		float hitAt = atkHitFrame / atkFps;
 		float period = atkFrames / atkFps;
 		if (prev < hitAt && attackTime >= hitAt) landedHit = true;
+		if (prev < period && attackTime >= period) ai.onSwingDone();	//hit and run: back off after each swing
 		if (attackTime >= period + atkRest) attackTime -= period + atkRest;	//next swing after the rest
 	}
 	else
 		attackTime = 0;
 
 	if (painTimer > 0) {	//flinch in place
+		moving = false;
 		updateSounds(deltaT, attacking);
 		return;
 	}
 
-	if (distance > stopDistance && distance > 0.001f)
+	pos.x += ai.move.x;
+	pos.z += ai.move.z;
+	moving = ai.moving && !attacking;
+
+	if (moving)
 	{
-		float dirX = dx / distance;
-		float dirZ = dz / distance;
-
-		// Always move at least as fast as the fast enemy's base speed
-		float speed = (fastSpeed > moveSpeed) ? fastSpeed : moveSpeed;
-
-		pos.x += dirX * speed * deltaT;
-		pos.z += dirZ * speed * deltaT;
-
-		actionTrigger = (dx < 0) ? RUNL : RUNR;
+		actionTrigger = (ai.move.x < 0) ? RUNL : RUNR;
 
 		animTimer += deltaT;
 
@@ -174,8 +177,11 @@ void _enemyFast::drawEnms(float deltaT)
 				if (wasSwing) body.blendFrom(body, 0.1f);	//ease from the swing into the rest
 				body.setRange(0, 1, true, 3);	//resting between swings: stand frames 0-1
 			}
-			else {
+			else if (moving) {
 				body.setRange(2, 5, true, 8);	//walk: frames 2-5
+			}
+			else {
+				body.setRange(0, 1, true, 3);	//standing (idle, or waiting its turn): stand frames 0-1
 			}
 			wasSwing = swing;
 
@@ -268,6 +274,7 @@ void _enemyFast::takeHit(int dmg)
 		return;
 
 	health -= dmg;
+	ai.onHurt();	//knows where the shot came from
 
 	if (health <= 0) {
 		active = false;
@@ -324,6 +331,7 @@ void _enemyFast::resetModel()
 	landedHit = false;
 	wasSwing = false;
 	wasPain = false;
+	moving = false;
 
 	if (use3D) {
 		body.setTexture(skin.tex);

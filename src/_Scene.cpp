@@ -143,6 +143,15 @@ GLint _Scene::initGL() {
         myEnms[i].siz.x = 2.0f;    //uniform: the model is 1 unit tall, so this makes it 2
         myEnms[i].siz.y = 2.0f;
         myEnms[i].siz.z = 2.0f;
+
+        //Demon: aggressive charger
+        _EnemyAI& ai = myEnms[i].ai;
+        ai.bodyRad = myEnms[i].bodyRad;
+        ai.wallRad = 0.5f;
+        ai.flankAmt = 0.5f;
+        ai.charger = true;
+        ai.turnRate = 8.0f;
+        ai.memory = 0.75f;
     }
 
     for (int i = 0; i < numEnemySlow; i++) {
@@ -154,6 +163,17 @@ GLint _Scene::initGL() {
         myEnmsSlow[i].siz.y = 3.0f;
         myEnmsSlow[i].siz.z = 1.0f;
 
+        //Mancubus: slow tank, comes straight on and holds its ground while it waits
+        _EnemyAI& ai = myEnmsSlow[i].ai;
+        ai.bodyRad = myEnmsSlow[i].bodyRad;
+        ai.wallRad = myEnmsSlow[i].wallRad;
+        ai.flankAmt = 0.15f;
+        ai.sepExtra = 1.2f;
+        ai.slotWeight = 2;
+        ai.ringStrafe = false;
+        ai.ringDist = 5.0f;
+        ai.turnRate = 3.5f;
+        ai.memory = 2.0f;
     }
 
     // Initialize Fast Enemies (Imp)
@@ -169,6 +189,16 @@ GLint _Scene::initGL() {
         myEnmsFast[i].moveSpeed = 6.0f;
 
         myEnmsFast[i].attackDamage = 25;
+
+        //Imp: fast flanker, weaves in, claws, backs off
+        _EnemyAI& ai = myEnmsFast[i].ai;
+        ai.bodyRad = myEnmsFast[i].bodyRad;
+        ai.wallRad = myEnmsFast[i].wallRad;
+        ai.flankAmt = 1.0f;
+        ai.weaveAmt = 0.6f;
+        ai.hitAndRun = true;
+        ai.turnRate = 10.0f;
+        ai.memory = 0.75f;
     }
 
     newGame();
@@ -338,6 +368,7 @@ void _Scene::loadLevel(int n) {
         myEnms[i].animTimer = 0;
         myEnms[i].respawnTimer = 0.0f;
         myEnms[i].resetSounds();
+        myEnms[i].ai.reset(myEnms[i].pos);   //idle at its spawn, unaware of the player
     }
 
     for (int i = 0; i < numEnemySlow; i++) {    //slow enemies without a spawn cell stay off
@@ -348,6 +379,7 @@ void _Scene::loadLevel(int n) {
         myEnmsSlow[i].currentFrame = 0;
         myEnmsSlow[i].resetModel();    //alive again: no corpse, walking
         myEnmsSlow[i].resetSounds();
+        myEnmsSlow[i].ai.reset(myEnmsSlow[i].pos);
     }
 
     // Reset fast enemies
@@ -363,6 +395,7 @@ void _Scene::loadLevel(int n) {
 
         myEnmsFast[i].resetModel();
         myEnmsFast[i].resetSounds();
+        myEnmsFast[i].ai.reset(myEnmsFast[i].pos);
     }
 
     myCam->rot.x = 135;    //face into the first room
@@ -553,6 +586,13 @@ void _Scene::updateGame() {
         enemySpeed = 10.0f;
 
     if (idleSndWait > 0) idleSndWait -= deltaT;
+
+    //enemy brains: share the player and every live enemy, hear gunshots, hand out attacker slots
+    _EnemyAI::beginFrame(myLvl, myCam->eye, myPly->isLive, deltaT);
+    for (int i = 0; i < enmCount; i++) if (myEnms[i].active) _EnemyAI::add(&myEnms[i].ai, myEnms[i].pos);
+    for (int i = 0; i < slowCount; i++) if (myEnmsSlow[i].active) _EnemyAI::add(&myEnmsSlow[i].ai, myEnmsSlow[i].pos);
+    for (int i = 0; i < fastCount; i++) if (myEnmsFast[i].active) _EnemyAI::add(&myEnmsFast[i].ai, myEnmsFast[i].pos);
+    _EnemyAI::endRegister();
 
     // Move enemies (a dead enemy stays dead: each level has a fixed set)
     for (int i = 0; i < enmCount; i++) {   //only enemies the level placed
@@ -754,6 +794,7 @@ void _Scene::shoot() {
 
     myPly->fireTimer = w->fireDelay;   //Doom style: one shot per fire animation
     mySnd->playSnd(w->sound);
+    _EnemyAI::makeNoise(myCam->eye);   //nearby enemies come to look
     showScore();
 }
 

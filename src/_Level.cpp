@@ -179,6 +179,77 @@ bool _Level::hasLOS(vec3 a, vec3 b) {	//walk the line in half unit steps
 	return true;
 }
 
+bool _Level::clearWalk(vec3 a, vec3 b, float r) {	//like hasLOS, but the whole body has to fit along the line
+	float dx = b.x - a.x;
+	float dz = b.z - a.z;
+	float len = sqrt(dx * dx + dz * dz);
+	int steps = (int)(len / 0.25) + 1;
+
+	for (int i = 1; i <= steps; i++) {
+		float t = (float)i / steps;
+		if (isBlocked(a.x + dx * t, a.z + dz * t, r)) return false;
+	}
+	return true;
+}
+
+bool _Level::cellOpen(int c, int r) {
+	return (c >= 0 && c < mapW && r >= 0 && r < mapH && map[r][c] != '#');
+}
+
+void _Level::distFrom(int c0, int r0, int d[maxH][maxW]) {	//same BFS as floodFill, into any array
+	static int qc[maxW * maxH], qr[maxW * maxH];
+	const int dc[4] = {1, -1, 0, 0};
+	const int dr[4] = {0, 0, 1, -1};
+
+	for (int r = 0; r < maxH; r++) {
+		for (int c = 0; c < maxW; c++) d[r][c] = -1;
+	}
+	if (!cellOpen(c0, r0)) return;
+
+	int head = 0, tail = 0;
+	d[r0][c0] = 0;
+	qc[tail] = c0; qr[tail] = r0; tail++;
+
+	while (head < tail) {
+		int c = qc[head], r = qr[head];
+		head++;
+
+		for (int k = 0; k < 4; k++) {
+			int nc = c + dc[k], nr = r + dr[k];
+			if (!cellOpen(nc, nr) || d[nr][nc] != -1) continue;
+
+			d[nr][nc] = d[r][c] + 1;
+			qc[tail] = nc; qr[tail] = nr; tail++;
+		}
+	}
+}
+
+int _Level::findPath(vec3 from, vec3 to, vec3* out, int maxPts, int pref) {
+	//BFS out from the goal, then walk downhill from the start: every step lands one cell closer.
+	//pref picks which of several equally short steps to take first, so enemies don't all share one route
+	static int d[maxH][maxW];
+	const int dc[4] = {1, 0, -1, 0};
+	const int dr[4] = {0, 1, 0, -1};
+
+	int sc = (int)floor(from.x / cellSz), sr = (int)floor(from.z / cellSz);
+	int gc = (int)floor(to.x / cellSz), gr = (int)floor(to.z / cellSz);
+	if (!cellOpen(gc, gr) || !cellOpen(sc, sr)) return 0;
+
+	distFrom(gc, gr, d);
+	if (d[sr][sc] < 0) return 0;	//can't get there from here
+
+	int n = 0, c = sc, r = sr;
+	while (d[r][c] > 0 && n < maxPts) {
+		for (int k = 0; k < 4; k++) {
+			int kk = (pref + k) & 3;
+			int nc = c + dc[kk], nr = r + dr[kk];
+			if (cellOpen(nc, nr) && d[nr][nc] == d[r][c] - 1) { c = nc; r = nr; break; }
+		}
+		out[n++] = cellPos(c, r);
+	}
+	return n;
+}
+
 vec3 _Level::cellPos(int c, int r) {
 	vec3 p;
 	p.x = c * cellSz + cellSz / 2.0;

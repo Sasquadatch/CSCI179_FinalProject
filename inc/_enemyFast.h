@@ -3,6 +3,7 @@
 #include <_Common.h>
 #include <_TexLdr.h>
 #include <_Anim3D.h>
+#include <_EnemyAI.h>
 #include <string>
 
 class _enemyFast
@@ -66,6 +67,9 @@ public:
     _TexLdr myTex[2];
 
     enum enemyState { IDLE, RUNL, RUNR };
+
+    _EnemyAI ai;	//perception, path finding and positioning (where to go, when it may swing)
+    bool moving = false;	//walking this frame (walk vs stand animation)
 
     vec3 pos;
     vec3 siz;

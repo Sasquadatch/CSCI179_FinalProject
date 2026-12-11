@@ -32,57 +32,58 @@ void _Enemy::initEnms(const char* idle, const char* walk1, const char* walk2) {
 
 void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpeed) {
 
-
-    moveSpeed = enemySpeed; 
+    moveSpeed = enemySpeed;
     landedHit = false;
-
-    // Calculate direction toward player
-    float dx = playerPos.x - pos.x;
-    float dz = playerPos.z - pos.z;
-
-    // Calculate distance on the ground (XZ plane)
-    float distance = sqrt(dx * dx + dz * dz);
 
     // Distance at which the enemy stops: close enough to bite, a little further once it's biting
     // (so backing off a touch doesn't restart the bite before it lands)
     float stopDistance = wasBiting ? attackRange + attackSlack : attackRange;
 
-    yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
+    //the brain decides where to go and whether it is in reach (it still watches while flinching)
+    bool flinching = inPain && !Enms[PAIN].isFinished();
+    ai.think(deltaT, pos, moveSpeed, stopDistance, flinching);
+    yaw = ai.yawDeg;
+
+    if (ai.justSpotted) {	//sight growl
+        sndOut = pickSnd(demonIdle, numDemonIdle, lastIdleSnd);
+        sndIdle = false;
+        idleSndTimer = randSec(idleMin, idleMax);
+    }
 
     if (inPain) {	//flinch in place until the pain animation is back where it started
-        if (!Enms[PAIN].isFinished()) { wasBiting = false; return; }
+        if (flinching) { wasBiting = false; return; }
         inPain = false;
-        int next = (distance > stopDistance) ? (dx < 0 ? RUNL : RUNR) : (use3D ? ATTACK : IDLE);
+        int next = ai.wantAttack ? (use3D ? ATTACK : IDLE) : (ai.moving ? RUNR : IDLE);
         Enms[next].blendFrom(Enms[PAIN], 0.08f);	//ease out of the pain pose
         setState(next);
     }
 
-
-    if (distance > stopDistance) {
-
-        // Normalize direction
-        float dirX = dx / distance;
-        float dirZ = dz / distance;
-
-        // Move toward player
-        pos.x += dirX * moveSpeed * deltaT;
-        pos.z += dirZ * moveSpeed * deltaT;
-
-        // Set walking state
-        setState(dx < 0 ? RUNL : RUNR);
+    if (!ai.wantAttack) {
+        pos.x += ai.move.x;
+        pos.z += ai.move.z;
         wasBiting = false;
 
-        // Animate walking
-        animTimer += deltaT;
+        if (ai.moving) {
+            if (actionTrigger != RUNR && use3D) Enms[RUNR].blendFrom(Enms[actionTrigger], 0.1f);
+            setState(RUNR);
 
-        if (animTimer >= animSpeed) {
+            // Animate walking (sprite)
+            animTimer += deltaT;
+            if (animTimer >= animSpeed) {
+                animTimer = 0;
+                currentFrame = (currentFrame == 1) ? 2 : 1;
+            }
+        }
+        else {
+            if (actionTrigger != IDLE && use3D) Enms[IDLE].blendFrom(Enms[actionTrigger], 0.15f);
+            setState(IDLE);
+            currentFrame = 0;
             animTimer = 0;
-
-            currentFrame = (currentFrame == 1) ? 2 : 1;
         }
     }
     else {
-        // Stop moving when close to player
+        pos.x += ai.move.x;	//small drift apart from other attackers
+        pos.z += ai.move.z;
         currentFrame = 0;
         animTimer = 0;
 
@@ -102,7 +103,7 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
         wasBiting = true;
     }
 
-    updateSounds(deltaT, distance <= stopDistance);
+    updateSounds(deltaT, ai.wantAttack);
 }
 
 void _Enemy::updateSounds(float deltaT, bool attacking) {
@@ -260,6 +261,7 @@ bool _Enemy::takeHit(int dmg) {
     if (!active) return false;
 
     health -= dmg;
+    ai.onHurt();	//knows where the shot came from
     if (health <= 0) {
         kill();
         return true;

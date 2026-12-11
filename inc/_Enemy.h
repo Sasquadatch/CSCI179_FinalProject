@@ -2,6 +2,7 @@
 #include<_Common.h>
 #include<_Anim3D.h>
 #include<_TexLdr.h>
+#include<_EnemyAI.h>
 
 #define numberOfEnemyActions 6
 
@@ -51,6 +52,8 @@ public:
 	_TexLdr myTex[numberOfEnemyActions];
 
 	enum enemyState {IDLE, RUNL, RUNR, ATTACK, DIE, PAIN};
+
+	_EnemyAI ai;	//perception, path finding and positioning (where to go, when it may bite)
 
 	vec3 pos;	//enemy pos
 	vec3 siz;	//size of enemy
