@@ -1,0 +1,119 @@
+# Models and animations in Monsters/Imp
+
+MD2/MD3 are vertex-animated: every animation frame is stored inside the model file.
+'Sequences' groups the model's internal frame names; 'Used by' shows how the mod's
+MODELDEF maps Doom sprite states (SPRITE FRAME) onto those frame numbers.
+
+## DeadImp.md2
+  Format: MD2  |  vertices: 645  |  triangles: 1240  |  frames: 1
+  Sequences:
+    Idle                     frames #0         (1)
+  Used by (MODELDEF):
+    Actor DeadDoomImp  [MODELDEF.Monsters]  skin: ImpShooted.png
+      TROO M -> frame #0
+
+## Imp.md2
+  Format: MD2  |  vertices: 1094  |  triangles: 1248  |  frames: 21
+  Sequences:
+    stand                    frames #0-1       (2)
+    walk                     frames #2-5       (4)
+    atk                      frames #6-10      (5)
+    pain                     frames #11-13     (3)
+    die                      frames #14-20     (7)
+  Used by (MODELDEF):
+    Actor NewImp  [MODELDEF.Monsters]  skin: Imp.jpg
+      IMST A -> frame #0
+      IMST B -> frame #1
+      IMWA A -> frame #2
+      IMWA B -> frame #3
+      IMWA C -> frame #4
+      IMWA D -> frame #5
+      IMAT A -> frame #6
+      IMAT B -> frame #7
+      IMAT C -> frame #8
+      IMAT D -> frame #9
+      IMAT E -> frame #10
+      IMPA A -> frame #11
+      IMPA B -> frame #12
+      IMPA C -> frame #13
+    Actor NewImp  [MODELDEF.Monsters]  skin: Imp3.jpg
+      IMDE A -> frame #14
+      IMDE B -> frame #15
+      IMDE C -> frame #16
+      IMDE D -> frame #17
+      IMDE E -> frame #18
+      IMDE F -> frame #19
+      IMDE G -> frame #20
+
+## imparm.md2
+  Format: MD2  |  vertices: 487  |  triangles: 979  |  frames: 10
+  Sequences:
+    shoot                    frames #0-9       (10)
+  Used by (MODELDEF):
+    Actor ImpArm  [MODELDEF.Limbs]  skin: ImpShooted.pcx
+      MEAT A -> frame #0
+
+## ImpDie.md2
+  Format: MD2  |  vertices: 655  |  triangles: 1248  |  frames: 15
+  Sequences:
+    Shoot                    frames #0-14      (15)
+  Used by (MODELDEF):
+    Actor NewImp  [MODELDEF.Monsters]  skin: Imp3.jpg
+      IMD1 A -> frame #0
+      IMD1 B -> frame #1
+      IMD1 C -> frame #2
+      IMD1 D -> frame #3
+      IMD1 E -> frame #4
+      IMD1 F -> frame #5
+      IMD1 G -> frame #6
+      IMD1 H -> frame #7
+      IMD1 I -> frame #8
+      IMD1 J -> frame #9
+      IMD1 K -> frame #10
+      IMD1 L -> frame #11
+      IMD1 M -> frame #12
+
+## ImpHead.md2
+  Format: MD2  |  vertices: 232  |  triangles: 406  |  frames: 1
+  Sequences:
+    Idle                     frames #0         (1)
+  Used by (MODELDEF):
+    Actor ImpSkullGib  [MODELDEF.Limbs]  skin: Imp3.png
+      GSKU A -> frame #0
+
+## impnoarm.md2
+  Format: MD2  |  vertices: 525  |  triangles: 1010  |  frames: 13
+  Sequences:
+    fall                     frames #0-12      (13)
+  Used by (MODELDEF):
+    Actor NewImp  [MODELDEF.Monsters]  skin: ImpShooted.jpg
+      IMDA A -> frame #0
+      IMDA B -> frame #1
+      IMDA C -> frame #2
+      IMDA D -> frame #3
+      IMDA E -> frame #4
+      IMDA F -> frame #5
+      IMDA G -> frame #6
+      IMDA H -> frame #7
+      IMDA I -> frame #8
+      IMDA J -> frame #9
+      IMDA K -> frame #10
+      IMDA L -> frame #11
+
+## impnochest.md2
+  Format: MD2  |  vertices: 505  |  triangles: 979  |  frames: 11
+  Sequences:
+    fall                     frames #0-10      (11)
+  Used by (MODELDEF):
+    Actor NewImp  [MODELDEF.Monsters]  skin: ImpShooted.jpg
+      IMDC A -> frame #0
+      IMDC B -> frame #1
+      IMDC C -> frame #2
+      IMDC D -> frame #3
+      IMDC E -> frame #4
+      IMDC F -> frame #5
+      IMDC G -> frame #6
+      IMDC H -> frame #7
+      IMDC I -> frame #8
+      IMDC J -> frame #9
+      IMDC K -> frame #10
