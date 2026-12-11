@@ -30,6 +30,8 @@ public:
 
 	static int maxAttackWeight;	//how many may close in at once (a Mancubus counts 2)
 	static int hearCells;	//gunshots carry this many cells of walking distance
+	static float shotTrack;	//seconds a gunshot lets enemies track the player
+	static float wakeTrack;	//seconds a woken enemy tracks the player
 
 	//---- personality (set once in _Scene::initGL) ----
 	float bodyRad = 0.6f;	//for separation
@@ -54,6 +56,7 @@ public:
 	bool sees = false;	//has the player in sight right now
 	float seeTimer = 0;	//sight held this long (reaction time before it notices)
 	float lostTimer = 0;	//seconds since it lost sight (CHASE)
+	float trackTimer = 0;	//> 0: knows where the player is even without sight (woken by a gunshot or a spotter)
 	float idleTimer = 0;	//next idle glance
 	float searchTimer = 0;	//time left searching
 	bool searchGoal = false;	//has a wander point
@@ -93,6 +96,7 @@ public:
 	void onHurt();	//shot: knows where the player is
 	void onSwingDone();	//one attack finished (hit and run)
 	void alertTo(vec3);	//go and look at this point
+	void hunt(float);	//seconds: chase the player's real position, even through walls
 
 private:
 	void perceive(float);

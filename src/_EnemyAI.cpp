@@ -12,12 +12,13 @@ int _EnemyAI::count = 0;
 bool _EnemyAI::noisePending = false;
 vec3 _EnemyAI::noisePos = {0, 0, 0};
 int _EnemyAI::maxAttackWeight = 3;
-int _EnemyAI::hearCells = 6;
+int _EnemyAI::hearCells = 12;	//about the next room over
+float _EnemyAI::shotTrack = 6.0f;
+float _EnemyAI::wakeTrack = 4.0f;
 
 static const float sightRange = 30.0f;	//world units
-static const float halfFov = 1.22f;	//70 degrees each side: a 140 degree view cone
-static const float feelRange = 3.0f;	//notices the player this close in any direction
-static const float wakeRange = 10.0f;	//a spotter wakes idle enemies this close that can see it
+static const float feelRange = 3.0f;	//notices the player this close at once
+static const float wakeRange = 16.0f;	//a spotter wakes enemies this close that can see it (about a room)
 
 static float wrapAng(float a) {	//-PI..PI
 	while (a > PI) a -= 2 * PI;
@@ -66,11 +67,10 @@ void _EnemyAI::endRegister() {
 		lvl->distFrom((int)floor(noisePos.x / cellSz), (int)floor(noisePos.z / cellSz), nd);
 		for (int i = 0; i < count; i++) {
 			_EnemyAI* a = list[i];
-			if (a->state == CHASE) continue;
 			int c = (int)floor(a->pos.x / cellSz), r = (int)floor(a->pos.z / cellSz);
 			if (!lvl->cellOpen(c, r)) continue;
 			int d = nd[r][c];
-			if (d >= 0 && d <= hearCells) a->alertTo(noisePos);
+			if (d >= 0 && d <= hearCells) a->hunt(shotTrack);	//heard the shot: comes after the player
 		}
 	}
 
@@ -104,7 +104,7 @@ void _EnemyAI::reset(vec3 home) {
 	face = faceGoal = randSec(-PI, PI);
 	yawDeg = -face * 180.0f / PI;
 	sees = false;
-	seeTimer = lostTimer = searchTimer = 0;
+	seeTimer = lostTimer = searchTimer = trackTimer = 0;
 	idleTimer = randSec(1.0f, 5.0f);
 	searchGoal = false;
 	hasSlot = false;
@@ -132,6 +132,15 @@ void _EnemyAI::alertTo(vec3 p) {
 	forceRepath = true;
 }
 
+void _EnemyAI::hunt(float secs) {
+	if (state != CHASE) forceRepath = true;
+	state = CHASE;
+	lastKnown = player;
+	lostTimer = 0;
+	searchGoal = false;
+	if (trackTimer < secs) trackTimer = secs;
+}
+
 void _EnemyAI::onHurt() {
 	if (state != CHASE) {	//shot from somewhere it wasn't looking: spin round and wake the room
 		face = atan2(player.z - pos.z, player.x - pos.x);
@@ -139,11 +148,12 @@ void _EnemyAI::onHurt() {
 		justSpotted = true;
 		for (int i = 0; i < count; i++) {
 			_EnemyAI* o = list[i];
-			if (o != this && flatDist(pos, o->pos) < wakeRange && lvl && lvl->hasLOS(pos, o->pos)) o->alertTo(player);
+			if (o != this && flatDist(pos, o->pos) < wakeRange && lvl && lvl->hasLOS(pos, o->pos)) o->hunt(wakeTrack);
 		}
 	}
 	lastKnown = player;
 	lostTimer = 0;
+	if (trackTimer < wakeTrack) trackTimer = wakeTrack;
 	forceRepath = true;
 }
 
@@ -175,14 +185,13 @@ void _EnemyAI::perceive(float deltaT) {
 
 	bool visible = false;
 	if (playerLive && d < sightRange) {
-		bool inView = (state == CHASE) || d < feelRange || fabs(wrapAng(atan2(dz, dx) - face)) < halfFov;
-		if (inView && lvl->hasLOS(pos, player)) visible = true;
+		if (lvl->hasLOS(pos, player)) visible = true;	//any direction: walking into a room gets noticed
 	}
 
 	//reaction time: a far, unaware enemy needs a moment to notice; an alert one reacts at once
 	if (visible) seeTimer += deltaT;
 	else seeTimer = 0;
-	float react = (state == CHASE) ? 0.0f : (state == IDLE ? 0.15f + 0.5f * d / sightRange : 0.1f);
+	float react = (state == CHASE) ? 0.0f : 0.05f + 0.25f * d / sightRange;	//a beat to react, longer when far
 	sees = visible && (seeTimer >= react || d < feelRange);
 
 	if (sees) {
@@ -190,8 +199,8 @@ void _EnemyAI::perceive(float deltaT) {
 			justSpotted = true;
 			for (int i = 0; i < count; i++) {	//wake the room
 				_EnemyAI* o = list[i];
-				if (o != this && o->state != CHASE && flatDist(pos, o->pos) < wakeRange && lvl->hasLOS(pos, o->pos))
-					o->alertTo(player);
+				if (o != this && flatDist(pos, o->pos) < wakeRange && lvl->hasLOS(pos, o->pos))
+					o->hunt(wakeTrack);	//the whole room comes for the player
 			}
 		}
 		state = CHASE;
@@ -200,6 +209,7 @@ void _EnemyAI::perceive(float deltaT) {
 	}
 	else if (state == CHASE) {
 		lostTimer += deltaT;
+		if (trackTimer > 0) { trackTimer -= deltaT; lostTimer = 0; }	//woken or heard a shot: still knows where the player is
 		if (lostTimer < memory && playerLive) lastKnown = player;	//just ducked round a corner: still knows
 		else { state = INVESTIGATE; forceRepath = true; searchGoal = false; }	//go to where it last saw the player
 	}
