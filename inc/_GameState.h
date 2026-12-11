@@ -33,4 +33,12 @@ public:
 	void drawState();
 	void drawHUD(int health, int mag, int reserve, bool infiniteReserve);
 	void processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, float dimX, float dimY);
+
+private:
+	GLuint fontBase = 0;	//display lists for ASCII 32..127 (outline glyphs)
+	GLYPHMETRICSFLOAT glyphs[96];	//per glyph advance, for centering
+
+	void beginOrtho();	//-1..1 ortho, 2D drawing state
+	void endOrtho();
+	void drawText(const char* s, float cx, float baseY, float h);	//centered on cx, h = glyph height
 };

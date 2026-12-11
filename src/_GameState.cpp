@@ -1,4 +1,6 @@
 #include "_GameState.h"
+#include <cstring>
+#include <string>
 
 _GameState::_GameState() {
 	currentState = LANDING;
@@ -21,6 +23,8 @@ _GameState::~_GameState() {
 
 	delete crosshair;
 	delete hudPanel;
+
+	if (fontBase) glDeleteLists(fontBase, 96);
 }
 
 void _GameState::initState() {
@@ -83,9 +87,23 @@ void _GameState::initState() {
 	hudPanel->initPanel("img/asset/hudmenu.png");
 	hudPanel->pos = { 0.0f, -0.32f, -4.5f };
 	hudPanel->scl = { 0.67f, 0.68f, 1.0f };
+
+	//HUD numbers: outline glyphs scale with the ortho view like the panels do
+	HDC dc = wglGetCurrentDC();
+	HFONT font = CreateFontA(-24, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, ANSI_CHARSET,
+		OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, FF_DONTCARE | DEFAULT_PITCH, "Arial");
+	HGDIOBJ oldFont = SelectObject(dc, font);
+	fontBase = glGenLists(96);
+	if (!wglUseFontOutlinesA(dc, 32, 96, fontBase, 0.0f, 0.0f, WGL_FONT_POLYGONS, glyphs)) {
+		cout << "HUD font failed to load" << endl;
+		glDeleteLists(fontBase, 96);
+		fontBase = 0;
+	}
+	SelectObject(dc, oldFont);
+	DeleteObject(font);
 }
 
-void _GameState::drawState() {
+void _GameState::beginOrtho() {
 	//orthographic projection for the pages, -1..1 on both axes
 	glMatrixMode(GL_PROJECTION);
 	glPushMatrix();
@@ -103,6 +121,38 @@ void _GameState::drawState() {
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	glColor3f(1.0, 1.0, 1.0);
+}
+
+void _GameState::endOrtho() {
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glMatrixMode(GL_MODELVIEW);
+	glPopMatrix();
+
+	glDisable(GL_BLEND);
+	glEnable(GL_DEPTH_TEST);
+	glEnable(GL_LIGHTING);
+}
+
+void _GameState::drawText(const char* s, float cx, float baseY, float h) {
+	if (!fontBase) return;
+	int len = (int)strlen(s);
+	float w = 0;	//width in glyph units (1 = em height)
+	for (int i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (c >= 32 && c < 128) w += glyphs[c - 32].gmfCellIncX;
+	}
+
+	glPushMatrix();
+	glTranslatef(cx - w * h / 2.0f, baseY, 0.0f);
+	glScalef(h, h, 1.0f);
+	glListBase(fontBase - 32);
+	glCallLists(len, GL_UNSIGNED_BYTE, s);
+	glPopMatrix();
+}
+
+void _GameState::drawState() {
+	beginOrtho();
 
 	switch (currentState) {
 	case LANDING:
@@ -135,18 +185,32 @@ void _GameState::drawState() {
 		break;
 	}
 
-	glMatrixMode(GL_PROJECTION);
-	glPopMatrix();
-	glMatrixMode(GL_MODELVIEW);
-	glPopMatrix();
-
-	glDisable(GL_BLEND);
-	glEnable(GL_DEPTH_TEST);
-	glEnable(GL_LIGHTING);
+	endOrtho();
 }
 
 void _GameState::drawHUD(int health, int mag, int reserve, bool infiniteReserve)
 {
+	//numbers above the "Health" and "Ammo" labels of hudmenu.png (tune here if off center)
+	const float textY = -0.84f;	//baseline
+	const float textH = 0.12f;	//glyph height
+	const float healthX = -0.30f;
+	const float ammoX = 0.26f;
+
+	beginOrtho();
+	glDisable(GL_TEXTURE_2D);	//glyphs are plain polygons
+
+	if (health <= 25) glColor3f(1.0f, 0.2f, 0.2f);	//low health warning
+	else glColor3f(1.0f, 1.0f, 1.0f);
+	drawText(std::to_string(health).c_str(), healthX, textY, textH);
+
+	std::string ammo = std::to_string(mag) + " / " +
+		(infiniteReserve ? std::string("INF") : std::to_string(reserve));
+	glColor3f(1.0f, 1.0f, 1.0f);
+	drawText(ammo.c_str(), ammoX, textY, textH);
+
+	glEnable(GL_TEXTURE_2D);
+	glColor3f(1.0f, 1.0f, 1.0f);
+	endOrtho();
 }
 
 

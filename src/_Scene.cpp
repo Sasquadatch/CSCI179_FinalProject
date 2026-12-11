@@ -193,6 +193,11 @@ void _Scene::drawScene() {
     }
 
     stateMngr->drawState();     //menu on top of the world
+
+    if (stateMngr->currentState == PLAYING || stateMngr->currentState == POPUP_MENU) {
+        _Weapon* w = myWpn[curWpn];
+        stateMngr->drawHUD(myPly->health, w->mag, w->reserve, w->infiniteReserve);  //numbers on the HUD bar
+    }
 }
 
 void _Scene::loadLevel(int n) {
