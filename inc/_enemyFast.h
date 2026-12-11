@@ -47,7 +47,7 @@ public:
     float yaw = 0;
 
     // Smaller 3D model
-    float mdlHeight = 2.4f;
+    float mdlHeight = 2.8f;
 
     // Sounds 
     const char* takeSound(bool& idle);
@@ -73,7 +73,7 @@ public:
     // Collision (smaller than Mancubus)
     float texV = 32.0f / 48.0f;
     float hitRad = 0.55f;
-    float hitH = 2.4f;
+    float hitH = 2.8f;
     float wallRad = 0.5f;
     float bodyRad = 0.5f;
 

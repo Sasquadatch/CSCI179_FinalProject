@@ -158,15 +158,15 @@ GLint _Scene::initGL() {
 
     // Initialize Fast Enemies (Imp)
     for (int i = 0; i < numEnemyFast; i++) {
-        myEnmsFast[i].mdlHeight = 2.4f;    //upright, so taller than the hunched Demon (2.0), shorter than the Mancubus (3.0)
+        myEnmsFast[i].mdlHeight = 2.8f;    //upright, so taller than the hunched Demon (2.0), shorter than the Mancubus (3.0)
         myEnmsFast[i].initModel("mdl/Imp/");
 
         myEnmsFast[i].hitRad = 0.45f;
-        myEnmsFast[i].hitH = 2.4f;    //matches mdlHeight
+        myEnmsFast[i].hitH = 2.8f;    //matches mdlHeight
         myEnmsFast[i].wallRad = 0.4f;
         myEnmsFast[i].bodyRad = 0.4f;
 
-        myEnmsFast[i].moveSpeed = 4.0f;
+        myEnmsFast[i].moveSpeed = 6.0f;
 
         myEnmsFast[i].attackDamage = 25;
     }
