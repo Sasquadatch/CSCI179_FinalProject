@@ -25,6 +25,7 @@
 #define numWpn 2	//pistol, shotgun
 #define numAmmoPck 10	//most 'a' cells (shell boxes) in one level (level 6 has 8)
 #define numDieSnds 3	//enemy death sounds to pick from
+#define numMancDieSnds 3	//Mancubus death sounds to pick from
 #define numEnms 24	//most 'g'/'s' cells in one level (level 6 has 21)
 #define numEnemySlow 8	//most 'b' cells in one level (level 6 has 7)
 
@@ -72,6 +73,7 @@ class _Scene
 		float dropRange = 40.0f;	//area the objects fall into
 		int score = 0;
 		int lastDieSnd = -1;	//last death sound played, so the same one doesn't repeat twice in a row
+		int lastMancDieSnd = -1;	//same for the Mancubus
 		float enemySndRange = 25.0f;	//enemies farther away than this make no sound
 		float idleSndGap = 0.6f;	//shortest time between two growls from any enemies, keeps crowds from becoming noise
 		float idleSndWait = 0;	//> 0: too soon for another growl

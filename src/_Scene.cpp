@@ -9,6 +9,12 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
     "sound/possessed death 3.wav"
 };
 
+const char* mancDieSnd[numMancDieSnds] = {    //Mancubus death sounds, one is picked at random
+    "sound/mancubus death 1.ogg",
+    "sound/mancubus death 2.ogg",
+    "sound/mancubus death 3.ogg"
+};
+
     _Scene::_Scene(){   //constructor
         mse.x = mse.y = mse.z = 0;
         mseCenter.x = mseCenter.y = 0;
@@ -403,7 +409,7 @@ void _Scene::updateGame() {
                     // Only award score when bulky enemy dies
                     if (!myEnmsSlow[j].active) {
                         lastKill = myEnmsSlow[j].pos;
-                        mySnd->playSnd("sound/cacodemon death.wav");
+                        mySnd->playSnd(pickSnd(mancDieSnd, numMancDieSnds, lastMancDieSnd));
 
                         score++;
                         showScore();
