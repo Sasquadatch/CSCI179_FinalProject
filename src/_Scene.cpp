@@ -149,25 +149,18 @@ GLint _Scene::initGL() {
 
     // Initialize enemies
     for (int i = 0; i < numEnms; i++) {
-
-        myEnms[i].initEnms(
-            "img/StandardEnemy/IMP-Idle-walk1.png",
-            "img/StandardEnemy/IMP-walk2.png",
-            "img/StandardEnemy/IMP-walk3.png"
-        );
+        myEnms[i].initModel("mdl/Demon/Demon.md2", "mdl/Demon/Skindemon.png",
+            "mdl/Demon/Demondie.md2", "mdl/Demon/Skindemondie.png");
 
         myEnms[i].active = true;
 
-        myEnms[i].siz.x = 2.0f;
+        myEnms[i].siz.x = 2.0f;    //uniform: the model is 1 unit tall, so this makes it 2
         myEnms[i].siz.y = 2.0f;
-        myEnms[i].siz.z = 1.0f;
+        myEnms[i].siz.z = 2.0f;
     }
 
     for (int i = 0; i < numEnemySlow; i++) {
-        myEnmsSlow[i].initEnms(
-            "img/SlowEnemy/CyberSkull-IDLE-Walk1.png",
-            "img/SlowEnemy/CyberSkull-Walk2.png"
-        );
+        myEnmsSlow[i].initModel("mdl/Mancubus/");
 
         myEnmsSlow[i].active = true;
 
@@ -297,7 +290,8 @@ void _Scene::loadLevel(int n) {
     for (int i = 0; i < numEnms; i++) {    //enemies without a spawn cell stay off
         myEnms[i].active = (i < enmCount);
         if (i < enmCount) myEnms[i].pos = enmHome[i];
-        myEnms[i].actionTrigger = _Enemy::RUNL;
+        myEnms[i].dying = false;    //no corpses carried into the next level
+        myEnms[i].setState(_Enemy::RUNL);
         myEnms[i].currentFrame = 1;
         myEnms[i].animTimer = 0;
         myEnms[i].respawnTimer = 0.0f;
@@ -309,6 +303,7 @@ void _Scene::loadLevel(int n) {
         myEnmsSlow[i].health = 3;
         myEnmsSlow[i].respawnTimer = 0;
         myEnmsSlow[i].currentFrame = 0;
+        myEnmsSlow[i].resetModel();    //alive again: no corpse, walking
     }
 
     myCam->rot.x = 135;    //face into the first room
@@ -392,7 +387,7 @@ void _Scene::updateGame() {
                     0.0f)) {
 
                     // Enemy dies for the rest of the level
-                    myEnms[j].active = false;
+                    myEnms[j].kill();    //death animation; still counts as dead (active = false)
                     lastKill = myEnms[j].pos;
 
                     // Bullet disappears

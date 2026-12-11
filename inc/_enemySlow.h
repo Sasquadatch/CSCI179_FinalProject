@@ -1,6 +1,8 @@
 #pragma once
 #include <_Common.h>
 #include <_TexLdr.h>
+#include <_Anim3D.h>
+#include <string>
 
 class _enemySlow
 {
@@ -14,6 +16,22 @@ class _enemySlow
 
 	void takeHit();
 
+	//3D model (Mancubus)
+	void initModel(const char* dir);	//folder with the Mancubus files, e.g. "mdl/Mancubus/"
+	void resetModel();	//alive again (new level)
+	_Anim3D body;	//Manc.md2: walk 0-5, attack 6-8, pain 9
+	_Anim3D die1, die1Guns;	//death part 1: Mancdeath_2 (+ arm cannons), frames 4-7
+	_Anim3D die2, die2Guns;	//death part 2: Mancdeath_4 frames 0-6 (+ arm cannons, 1 frame)
+	_TexLdr skin, fireSkin, fireSkin2, die1Skin, die2Skin;
+	bool use3D = false;	//true after initModel: draw the model instead of the sprite
+	bool dying = false;	//dead but still drawn (death animation, then the corpse)
+	int deathPart = 0;	//1 or 2 while dying
+	bool attacking = false;	//close to the player: attack frames
+	float attackTime = 0;	//seconds into the attack loop, picks the glowing skin
+	float painTimer = 0;	//> 0: pain frame after a hit
+	float yaw = 0;	//degrees about Y, the model faces +X at 0
+	float mdlHeight = 3.0f;	//world units, about the old sprite
+
 	_TexLdr myTex[2];
 
 	enum enemyState { IDLE, RUNL, RUNR,};
@@ -23,9 +41,9 @@ class _enemySlow
 
 	// Sprite and hitbox fit (CyberSkull art fills the top 32 of 48 rows, 13 px wide)
 	float texV = 32.0f / 48.0f;	//part of the image drawn, cuts the empty rows under the feet
-	float hitRad = 0.7f;	//body half width for bullets, matches the visible art
-	float hitH = 2.8f;	//body height for bullets
-	float wallRad = 0.7f;	//wall collision radius
+	float hitRad = 1.1f;	//body half width for bullets, matches the visible art
+	float hitH = 2.9f;	//body height for bullets
+	float wallRad = 1.0f;	//wall collision radius
 
 	bool active = false;	//aware state
 	int actionTrigger = IDLE;

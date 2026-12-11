@@ -34,6 +34,9 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
     // Distance at which the enemy stops
     float stopDistance = 2.5f;
 
+    yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
+
+
     if (distance > stopDistance) {
 
         // Normalize direction
@@ -45,10 +48,7 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
         pos.z += dirZ * moveSpeed * deltaT;
 
         // Set walking state
-        if (dx < 0)
-            actionTrigger = RUNL;
-        else
-            actionTrigger = RUNR;
+        setState(dx < 0 ? RUNL : RUNR);
 
         // Animate walking
         animTimer += deltaT;
@@ -61,7 +61,7 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
     }
     else {
         // Stop moving when close to player
-        actionTrigger = IDLE;
+        setState(use3D ? ATTACK : IDLE);	//3D: bite at the player
         currentFrame = 0;
         animTimer = 0;
     }
@@ -69,6 +69,19 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
 
 void _Enemy::drawEnms(float deltaT) {
 
+    if (use3D) {
+        if (!active && !dying) return;
+
+        glPushMatrix();
+        glTranslatef(pos.x, pos.y, pos.z);
+        glRotatef(yaw, 0, 1, 0);
+        glScalef(siz.x, siz.y, siz.z);
+        glColor4f(1, 1, 1, 1);	//GL_COLOR_MATERIAL is on: a leftover color would tint the model
+        Enms[actionTrigger].display(deltaT);
+        glPopMatrix();
+        return;
+    }
+    
     if (!active)
         return;
 
@@ -141,4 +154,39 @@ void _Enemy::drawEnms(float deltaT) {
 
     glPopMatrix();
     glPopAttrib();
+}
+
+void _Enemy::initModel(const char* mdl, const char* skin, const char* dieMdl, const char* dieSkin) {
+    //living model: one file shared by the IDLE, RUNL, RUNR and ATTACK slots (parsed once for every enemy)
+    myTex[IDLE].loadTex(skin);
+    Enms[IDLE].modelInit(mdl, myTex[IDLE].tex);
+    for (int s = RUNL; s <= ATTACK; s++) Enms[s].modelInit(Enms[IDLE]);
+
+    //frame names from Monsters/Demon_Pinky/ANIMATIONS.txt
+    Enms[IDLE].setSequence("idle", true, 4);	//frames 0-1
+    Enms[RUNL].setSequence("run", true, 12);	//frames 2-11
+    Enms[RUNR].setSequence("run", true, 12);
+    Enms[ATTACK].setSequence("bite", true, 10);	//frames 14-18
+    for (int s = IDLE; s <= ATTACK; s++) Enms[s].setHeight(1.0f);	//1 unit tall, siz scales it
+
+    //death: its own file and skin, plays once and holds the last frame
+    myTex[DIE].loadTex(dieSkin);
+    Enms[DIE].modelInit(dieMdl, myTex[DIE].tex);
+    Enms[DIE].setRange(0, Enms[DIE].frameCount() - 1, false, 10);
+    float h = Enms[IDLE].modelHeight();
+    if (h > 0) Enms[DIE].setScale(1.0f / h);	//same scale as the living model (the death pose is lower)
+
+    use3D = true;
+}
+
+void _Enemy::setState(int s) {
+    if (s == actionTrigger) return;
+    actionTrigger = s;
+    Enms[s].resetAnim();
+}
+
+void _Enemy::kill() {
+    active = false;
+    dying = true;
+    setState(DIE);
 }

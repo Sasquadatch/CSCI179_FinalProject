@@ -33,6 +33,12 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 	// Distance at which the enemy stops
 	float stopDistance = 2.5f;
 
+	yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
+	if (painTimer > 0) painTimer -= deltaT;
+	attacking = (distance <= stopDistance);
+	if (attacking) attackTime += deltaT;
+	else attackTime = 0;
+
 	if (distance > stopDistance) {
 
 		float dirX = dx / distance;
@@ -59,8 +65,46 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 
 }
 
-void _enemySlow::drawEnms(float)
+void _enemySlow::drawEnms(float deltaT)
 {
+
+    if (use3D) {
+        if (!active && !dying) return;
+
+        glPushMatrix();
+        glTranslatef(pos.x, pos.y, pos.z);
+        glRotatef(yaw, 0, 1, 0);
+        glColor4f(1, 1, 1, 1);	//GL_COLOR_MATERIAL is on: a leftover color would tint the model
+
+        if (dying) {	//part 1 plays once, then part 2 plays once and holds as the corpse
+            if (deathPart == 1) {
+                die1.display(deltaT);
+                die1Guns.display(deltaT);
+                if (die1.isFinished()) {
+                    deathPart = 2;
+                    die2.resetAnim();
+                }
+            }
+            else {
+                die2.display(deltaT);
+                die2Guns.display(deltaT);
+            }
+        }
+        else {
+            if (painTimer > 0) body.setFrame(9);	//pain
+            else if (attacking) body.setSequence("attack", true, 6);	//frames 6-8
+            else body.setSequence("walk", true, 6);	//frames 0-5
+
+            //attack: frames 7 and 8 use the glowing skins (the setRange calls above only restart on a change)
+            int f = attacking && painTimer <= 0 ? (int)(attackTime * 6) % 3 : 0;
+            body.setTexture(f == 1 ? fireSkin.tex : f == 2 ? fireSkin2.tex : skin.tex);
+            body.display(deltaT);
+        }
+
+        glPopMatrix();
+        return;
+    }
+
 
     if (!active)
         return;
@@ -148,5 +192,57 @@ void _enemySlow::takeHit()
 		active = false;
 		respawnTimer = 2.0f;
 
+		if (use3D) {	//death animation, then the corpse stays
+			dying = true;
+			deathPart = 1;
+			die1.resetAnim();
+			die1Guns.resetAnim();
+		}
+	}
+	else painTimer = 0.25f;	//flinch
+}
+
+void _enemySlow::initModel(const char* dir)
+{
+	std::string d(dir);
+	skin.loadTex((d + "Manc.png").c_str());
+	fireSkin.loadTex((d + "Mancfire.png").c_str());	//attack frames 7 and 8 glow (mod's MODELDEF)
+	fireSkin2.loadTex((d + "Mancfire2.png").c_str());
+	die1Skin.loadTex((d + "mancDIE0.png").c_str());
+	die2Skin.loadTex((d + "mancDIE2.png").c_str());
+
+	body.modelInit((d + "Manc.md2").c_str(), skin.tex);
+	die1.modelInit((d + "Mancdeath_2.md2").c_str(), die1Skin.tex);
+	die1Guns.modelInit((d + "Mancdeath_2_guns.md2").c_str(), skin.tex);	//cannons keep the normal skin
+	die2.modelInit((d + "Mancdeath_4.md2").c_str(), die2Skin.tex);
+	die2Guns.modelInit((d + "Mancdeath_4_guns.md2").c_str(), skin.tex);
+
+	//every part at the same scale, so the death parts line up with the living body
+	float h = body.modelHeight();
+	float s = (h > 0) ? mdlHeight / h : 1.0f;
+	body.setScale(s);
+	die1.setScale(s); die1Guns.setScale(s);
+	die2.setScale(s); die2Guns.setScale(s);
+
+	//death frame numbers from the mod (the files' frame names aren't usable)
+	die1.setRange(4, 7, false, 8);
+	die1Guns.setRange(4, 7, false, 8);
+	die2.setRange(0, 6, false, 8);
+	die2Guns.setFrame(0);
+
+	body.setSequence("walk", true, 6);
+	use3D = true;
+}
+
+void _enemySlow::resetModel()
+{
+	dying = false;
+	deathPart = 0;
+	attacking = false;
+	attackTime = 0;
+	painTimer = 0;
+	if (use3D) {
+		body.setTexture(skin.tex);
+		body.setSequence("walk", true, 6);
 	}
 }

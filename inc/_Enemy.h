@@ -14,6 +14,15 @@ public:
 	void update(float, vec3&, vec3&, float);	//timer, pos, player pos
 	void drawEnms(float);	//timer
 
+	//3D model (Pinky Demon)
+	void initModel(const char* mdl, const char* skin, const char* dieMdl, const char* dieSkin);
+	void setState(int s);	//change state and restart its animation
+	void kill();	//start the death animation
+	bool use3D = false;	//true after initModel: draw the model instead of the sprite
+	bool dying = false;	//dead but still drawn (death animation, then the corpse)
+	float yaw = 0;	//degrees about Y, the model faces +X at 0
+
+
 	_Anim3D Enms[numberOfEnemyActions];
 	_TexLdr myTex[numberOfEnemyActions];
 
