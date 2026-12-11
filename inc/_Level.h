@@ -4,7 +4,7 @@
 
 #define maxW 64	//largest map the arrays can hold
 #define maxH 64
-#define numLvls 3
+#define numLvls 6
 #define cellSz 4.0
 #define wallH 5.0
 

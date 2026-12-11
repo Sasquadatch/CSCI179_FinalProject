@@ -23,10 +23,10 @@
 #define numObjTypes 3
 #define numBlt 40	//room for a few shotgun blasts in the air (7 pellets each)
 #define numWpn 2	//pistol, shotgun
-#define numAmmoPck 6	//most 'a' cells (shell boxes) in one level
+#define numAmmoPck 10	//most 'a' cells (shell boxes) in one level (level 6 has 8)
 #define numDieSnds 3	//enemy death sounds to pick from
-#define numEnms 12	//most 'g'/'s' cells in one level (level 2 has 9)
-#define numEnemySlow 4	//most 'b' cells in one level (level 3 has 3)
+#define numEnms 24	//most 'g'/'s' cells in one level (level 6 has 21)
+#define numEnemySlow 8	//most 'b' cells in one level (level 6 has 7)
 
 using namespace std;
 

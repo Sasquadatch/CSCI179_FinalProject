@@ -872,7 +872,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         case WM_KEYDOWN:
             myKbMs->wparam = wParam;
             myKbMs->keyDown();
-            if (prevState == PLAYING && wParam >= '1' && wParam <= '3') loadLevel(wParam - '1');   //level select (debug)
+            if (prevState == PLAYING && wParam >= '1' && wParam < '1' + numLvls) loadLevel(wParam - '1');   //level select (debug)
             if (prevState == PLAYING && wParam == 'F' && !(lParam & 0x40000000)) pressBtn();   //exit button
             if (prevState == PLAYING && wParam == 'Q' && !(lParam & 0x40000000)) nextWpn();   //switch weapon
             if (prevState == PLAYING && wParam == 'R' && !(lParam & 0x40000000)) reloadWpn();     //reload
