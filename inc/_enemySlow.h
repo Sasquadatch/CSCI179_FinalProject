@@ -44,6 +44,7 @@ class _enemySlow
 	float hitRad = 1.1f;	//body half width for bullets, matches the visible art
 	float hitH = 2.9f;	//body height for bullets
 	float wallRad = 1.0f;	//wall collision radius
+	float bodyRad = 1.0f;	//body radius on the ground, keeps enemies and the player apart
 
 	bool active = false;	//aware state
 	int actionTrigger = IDLE;

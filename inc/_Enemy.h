@@ -30,6 +30,7 @@ public:
 
 	vec3 pos;	//enemy pos
 	vec3 siz;	//size of enemy
+	float bodyRad = 0.6f;	//body radius on the ground, keeps enemies and the player apart
 	bool active = false;	//aware state
 	int actionTrigger = IDLE;
 

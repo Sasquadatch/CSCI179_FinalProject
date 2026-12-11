@@ -346,6 +346,7 @@ void _Scene::updateGame() {
     else myCam->velX = 0;   //wall eats the momentum on that axis
     if (!myLvl->isBlocked(myCam->eye.x, newZ, myPly->radius)) myCam->eye.z = newZ;
     else myCam->velZ = 0;
+    pushPlayerOut();    //enemies are solid: slide around them like a wall
     myCam->rotateXY();
 
     if (updateTeleport()) return;   //stage clear screen is up, the world stays frozen
@@ -505,6 +506,8 @@ void _Scene::updateGame() {
         }
 
     }
+
+    separateBodies();   //no two enemies in the same spot, none inside the player
 
     // Bulky enemy contact damage
     for (int i = 0; i < slowCount; i++) {
@@ -716,6 +719,70 @@ void _Scene::drawWpnPickup() {
     glColor4f(1, 1, 1, 1);
     wpnPickMdl.display(_Scene::deltaT);
     glPopMatrix();
+}
+
+void _Scene::pushApart(vec3& a, float ra, float wra, vec3& b, float rb, float wrb, float share) {
+    float dx = b.x - a.x;
+    float dz = b.z - a.z;
+    float minD = ra + rb;
+    float d2 = dx * dx + dz * dz;
+    if (d2 >= minD * minD) return;  //not touching
+
+    float d = sqrt(d2);
+    float nx, nz;
+    if (d < 0.0001f) { nx = 1; nz = 0; d = 0; }    //same spot: pick a side
+    else { nx = dx / d; nz = dz / d; }
+    float overlap = minD - d;
+
+    //a moves back by its share, b forward by the rest; each axis only if it stays out of the walls
+    float ax = a.x - nx * overlap * share;
+    float az = a.z - nz * overlap * share;
+    if (share > 0) {
+        if (!myLvl->isBlocked(ax, a.z, wra)) a.x = ax;
+        if (!myLvl->isBlocked(a.x, az, wra)) a.z = az;
+    }
+    float bx = b.x + nx * overlap * (1 - share);
+    float bz = b.z + nz * overlap * (1 - share);
+    if (share < 1) {
+        if (!myLvl->isBlocked(bx, b.z, wrb)) b.x = bx;
+        if (!myLvl->isBlocked(b.x, bz, wrb)) b.z = bz;
+    }
+}
+
+void _Scene::separateBodies() {
+    for (int pass = 0; pass < 2; pass++) {  //a second pass settles crowds where one push lands in another enemy
+        for (int i = 0; i < enmCount; i++) {
+            if (!myEnms[i].active) continue;
+            for (int j = i + 1; j < enmCount; j++) {
+                if (!myEnms[j].active) continue;
+                pushApart(myEnms[i].pos, myEnms[i].bodyRad, 0.5f, myEnms[j].pos, myEnms[j].bodyRad, 0.5f, 0.5f);
+            }
+            for (int j = 0; j < slowCount; j++) {  //the brute is heavy: the demon gets most of the push
+                if (!myEnmsSlow[j].active) continue;
+                pushApart(myEnms[i].pos, myEnms[i].bodyRad, 0.5f, myEnmsSlow[j].pos, myEnmsSlow[j].bodyRad, myEnmsSlow[j].wallRad, 0.8f);
+            }
+        }
+        for (int i = 0; i < slowCount; i++) {
+            if (!myEnmsSlow[i].active) continue;
+            for (int j = i + 1; j < slowCount; j++) {
+                if (!myEnmsSlow[j].active) continue;
+                pushApart(myEnmsSlow[i].pos, myEnmsSlow[i].bodyRad, myEnmsSlow[i].wallRad, myEnmsSlow[j].pos, myEnmsSlow[j].bodyRad, myEnmsSlow[j].wallRad, 0.5f);
+            }
+        }
+    }
+
+    //the player doesn't get shoved: enemies step back out of the player
+    for (int i = 0; i < enmCount; i++)
+        if (myEnms[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnms[i].pos, myEnms[i].bodyRad, 0.5f, 0.0f);
+    for (int i = 0; i < slowCount; i++)
+        if (myEnmsSlow[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnmsSlow[i].pos, myEnmsSlow[i].bodyRad, myEnmsSlow[i].wallRad, 0.0f);
+}
+
+void _Scene::pushPlayerOut() {
+    for (int i = 0; i < enmCount; i++)
+        if (myEnms[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnms[i].pos, myEnms[i].bodyRad, 0.5f, 1.0f);
+    for (int i = 0; i < slowCount; i++)
+        if (myEnmsSlow[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnmsSlow[i].pos, myEnmsSlow[i].bodyRad, myEnmsSlow[i].wallRad, 1.0f);
 }
 
 int _Scene::enemiesLeft() {

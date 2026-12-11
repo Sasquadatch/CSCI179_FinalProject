@@ -133,6 +133,9 @@ class _Scene
 		void drawAmmoPickups();
 		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
 		bool updateTeleport();	//count down, cancel when the player leaves the exit, true when it finished (stage clear)
+		void pushApart(vec3&, float, float, vec3&, float, float, float);	//a, a body rad, a wall rad, b, b body rad, b wall rad, share of the push a takes (0..1)
+		void separateBodies();	//enemies out of each other and out of the player
+		void pushPlayerOut();	//player out of the enemies
 		void playDieSnd();	//random enemy death sound
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title
