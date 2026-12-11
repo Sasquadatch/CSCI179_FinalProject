@@ -24,8 +24,10 @@ public:
 	_Panel* btnExitPopup = new _Panel();
 
 	_Panel* crosshair = new _Panel();
+	_Panel* hudPanel = new _Panel();
 
 	void initState();
 	void drawState();
+	void drawHUD(int health, int mag, int reserve, bool infiniteReserve);
 	void processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, float dimX, float dimY);
 };

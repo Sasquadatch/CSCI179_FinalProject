@@ -17,6 +17,7 @@ _GameState::~_GameState() {
 	delete btnExitPopup;
 
 	delete crosshair;
+	delete hudPanel;
 }
 
 void _GameState::initState() {
@@ -66,6 +67,10 @@ void _GameState::initState() {
 	btnExitPopup->pos = {0.25f, -0.2f, zPopup + 0.1f};	btnExitPopup->scl = {popupBtn, popupBtn, 1.0f};
 
 	crosshair->pos = {0, 0, zPopup};	crosshair->scl = {0.02f, 0.035f, 1.0f};
+
+	hudPanel->initPanel("img/asset/hudmenu.png");
+	hudPanel->pos = { 0.0f, -0.32f, -4.5f };
+	hudPanel->scl = { 0.67f, 0.68f, 1.0f };
 }
 
 void _GameState::drawState() {
@@ -98,9 +103,11 @@ void _GameState::drawState() {
 		helpMenu->drawPanel();
 		break;
 	case PLAYING:
+		hudPanel->drawPanel();
 		crosshair->drawPanel();
 		break;
 	case POPUP_MENU:
+		hudPanel->drawPanel();
 		popupMenu->drawPanel();
 		btnResume->drawPanel();
 		btnExitPopup->drawPanel();
@@ -118,6 +125,10 @@ void _GameState::drawState() {
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST);
 	glEnable(GL_LIGHTING);
+}
+
+void _GameState::drawHUD(int health, int mag, int reserve, bool infiniteReserve)
+{
 }
 
 

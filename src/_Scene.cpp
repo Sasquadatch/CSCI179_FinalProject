@@ -352,6 +352,14 @@ void _Scene::updateGame() {
 
     if (myPly->fireTimer > 0) myPly->fireTimer -= _Scene::deltaT;
 
+    // Damage cooldown
+    if (myPly->hurtTimer > 0) {
+        myPly->hurtTimer -= _Scene::deltaT;
+
+        if (myPly->hurtTimer < 0)
+            myPly->hurtTimer = 0;
+    }
+
     for (int i = 0; i < numBlt; i++) {
         if (!myBlt[i].isLive) continue;
 
@@ -462,6 +470,22 @@ void _Scene::updateGame() {
         }
     }
 
+    // Regular enemy contact damage
+    for (int i = 0; i < enmCount; i++) {
+
+        if (!myEnms[i].active) continue;
+
+        float dx = myCam->eye.x - myEnms[i].pos.x;
+        float dz = myCam->eye.z - myEnms[i].pos.z;
+
+        float distance = sqrt(dx * dx + dz * dz);
+
+        if (distance < 1.3f && myPly->hurtTimer <= 0 && myPly->isLive) {
+            myPly->hurt(10);  // 10 damage per hit
+            showScore();
+        }
+    }
+
     float bulkySpeed = 1.5f;
 
     for (int i = 0; i < slowCount; i++) {
@@ -480,6 +504,24 @@ void _Scene::updateGame() {
             if (!myLvl->isBlocked(myEnmsSlow[i].pos.x, nz, wr)) myEnmsSlow[i].pos.z = nz;
         }
 
+    }
+
+    // Bulky enemy contact damage
+    for (int i = 0; i < slowCount; i++) {
+
+        if (!myEnmsSlow[i].active) continue;
+
+        float dx = myCam->eye.x - myEnmsSlow[i].pos.x;
+        float dz = myCam->eye.z - myEnmsSlow[i].pos.z;
+
+        float distance = sqrt(dx * dx + dz * dz);
+
+        if (distance < myEnmsSlow[i].hitRad + myPly->radius &&
+            myPly->hurtTimer <= 0 && myPly->isLive) {
+
+            myPly->hurt(20);  // 20 damage per hit
+            showScore();
+        }
     }
 
     updateKey();
