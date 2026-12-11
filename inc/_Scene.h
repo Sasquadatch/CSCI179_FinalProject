@@ -28,6 +28,7 @@
 #define numHealthPck 12	//most 'h' + 'm' cells (stimpacks + medikits) in one level (level 6 has 9)
 #define numDieSnds 5	//demon death sounds to pick from
 #define numMancDieSnds 3	//Mancubus death sounds to pick from
+#define numImpDieSnds 4	//Imp death sounds to pick from
 #define numEnms 24	//most 'g'/'s' cells in one level (level 6 has 21)
 #define numEnemySlow 8	//most 'b' cells in one level (level 6 has 7)
 #define numEnemyFast 12	
@@ -80,6 +81,7 @@ class _Scene
 		int score = 0;
 		int lastDieSnd = -1;	//last death sound played, so the same one doesn't repeat twice in a row
 		int lastMancDieSnd = -1;	//same for the Mancubus
+		int lastImpDieSnd = -1;	//same for the Imp
 		float enemySndRange = 25.0f;	//enemies farther away than this make no sound
 		float idleSndGap = 0.6f;	//shortest time between two growls from any enemies, keeps crowds from becoming noise
 		float idleSndWait = 0;	//> 0: too soon for another growl

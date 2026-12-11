@@ -1,16 +1,19 @@
 #include "_enemyFast.h"
 #include "_Sounds.h"
 
-#define numMancIdle 4
-#define numMancAtk 4
-static const char* mancIdle[numMancIdle] = {
-	"sound/mancubus idle 1.ogg", "sound/mancubus idle 2.ogg", "sound/mancubus idle 3.ogg", "sound/mancubus idle 4.ogg"
+#define numImpIdle 3
+#define numImpAtk 4
+#define numImpPain 3
+static const char* impIdle[numImpIdle] = {
+	"sound/imp idle 1.ogg", "sound/imp idle 2.ogg", "sound/imp idle 3.ogg"
 };
-static const char* mancAtk[numMancAtk] = {	//the mod has no Mancubus attack sound: its sight roar stands in
-	"sound/mancubus attack 1.ogg", "sound/mancubus attack 2.ogg", "sound/mancubus attack 3.ogg", "sound/mancubus attack 4.ogg"
+static const char* impAtk[numImpAtk] = {
+	"sound/imp attack 1.ogg", "sound/imp attack 2.ogg", "sound/imp attack 3.ogg", "sound/imp attack 4.ogg"
 };
-static const float idleMin = 5.0f, idleMax = 12.0f;	//seconds between groans
-static const float roarGap = 1.5f;	//seconds between roars while it keeps attacking
+static const char* impPain[numImpPain] = {
+	"sound/imp pain 1.ogg", "sound/imp pain 2.ogg", "sound/imp pain 3.ogg"
+};
+static const float idleMin = 5.0f, idleMax = 12.0f;	//seconds between growls
 
 _enemyFast::_enemyFast()
 {
@@ -41,19 +44,33 @@ void _enemyFast::update(float deltaT, vec3& playerPos,
 
 	float distance = sqrt(dx * dx + dz * dz);
 
-	float stopDistance = attackDistance;
+	// Distance at which the imp stops: close enough to claw, a little further once it's swinging
+	// (so backing off a touch doesn't restart the swing before it lands)
+	float stopDistance = attacking ? attackRange + attackSlack : attackRange;
 
-	yaw = atan2(-dz, dx) * 180.0f / PI;
+	yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 
 	if (painTimer > 0)
 		painTimer -= deltaT;
 
 	attacking = (distance <= stopDistance);
+	landedHit = false;
 
-	if (attacking)
+	if (attacking && painTimer <= 0) {	//attack clock runs with the swing animation (pain restarts both)
+		float prev = attackTime;
 		attackTime += deltaT;
+		float hitAt = atkHitFrame / atkFps;
+		float period = atkFrames / atkFps;
+		if (prev < hitAt && attackTime >= hitAt) landedHit = true;
+		if (attackTime >= period + atkRest) attackTime -= period + atkRest;	//next swing after the rest
+	}
 	else
 		attackTime = 0;
+
+	if (painTimer > 0) {	//flinch in place
+		updateSounds(deltaT, attacking);
+		return;
+	}
 
 	if (distance > stopDistance && distance > 0.001f)
 	{
@@ -89,23 +106,20 @@ void _enemyFast::update(float deltaT, vec3& playerPos,
 void _enemyFast::updateSounds(float deltaT, bool attack)
 {
 	if (attack) {
-		attackSndTimer -= deltaT;
-		if (!wasAttacking || attackSndTimer <= 0) {	//attack starts, or keeps going
-			sndOut = pickSnd(mancAtk, numMancAtk, lastAtkSnd);
+		if (landedHit) {	//with the swing: the claw lands on the same frame as the damage
+			sndOut = pickSnd(impAtk, numImpAtk, lastAtkSnd);
 			sndIdle = false;
-			attackSndTimer = roarGap;
-			idleSndTimer = randSec(idleMin, idleMax);	//no groan right after a roar
+			idleSndTimer = randSec(idleMin, idleMax);	//no growl right after an attack
 		}
 	}
-	else if (painTimer <= 0) {	//no groaning while it flinches
+	else if (painTimer <= 0) {	//no growling while it flinches
 		idleSndTimer -= deltaT;
 		if (idleSndTimer <= 0) {
-			sndOut = pickSnd(mancIdle, numMancIdle, lastIdleSnd);
+			sndOut = pickSnd(impIdle, numImpIdle, lastIdleSnd);
 			sndIdle = true;
 			idleSndTimer = randSec(idleMin, idleMax);
 		}
 	}
-	wasAttacking = attack;
 }
 
 const char* _enemyFast::takeSound(bool& idle)
@@ -119,8 +133,6 @@ const char* _enemyFast::takeSound(bool& idle)
 void _enemyFast::resetSounds()
 {
 	sndOut = nullptr;
-	wasAttacking = false;
-	attackSndTimer = 0;
 	idleSndTimer = randSec(idleMin, idleMax);	//spread out: a level doesn't start with every enemy groaning
 }
 
@@ -138,29 +150,34 @@ void _enemyFast::drawEnms(float deltaT)
 		glColor4f(1, 1, 1, 1);
 
 		if (dying) {
-			body.display(deltaT);
-
-			// Hold the final death frame
-			if (body.isFinished()) {
-				body.setFrame(20);
-			}
+			body.display(deltaT);	//frames 14-20 once, then holds the last frame as the corpse
 		}
-
 		else {
-			body.setTexture(skin.tex);
+			float period = atkFrames / atkFps;
+			bool swing = attacking && painTimer <= 0 && attackTime < period;
+
+			//pain: ease into it, then back out
+			if (painTimer > 0 && !wasPain) { body.blendFrom(body, 0.06f); wasPain = true; }
+			else if (painTimer <= 0 && wasPain) { body.blendFrom(body, 0.1f); wasPain = false; }
 
 			if (painTimer > 0) {
-				// Pain animation: frames 11-13
-				body.setRange(11, 13, false, 12);
+				body.setRange(11, 13, false, 12);	//pain: frames 11-13
+			}
+			else if (swing) {
+				if (!wasSwing) {	//new swing: start it from frame 6, in step with the attack clock
+					body.blendFrom(body, 0.08f);
+					body.setRange(6, 10, false, atkFps);	//attack: frames 6-10
+					body.resetAnim();
+				}
 			}
 			else if (attacking) {
-				// Attack animation: frames 6-10
-				body.setRange(6, 10, true, 8);
+				if (wasSwing) body.blendFrom(body, 0.1f);	//ease from the swing into the rest
+				body.setRange(0, 1, true, 3);	//resting between swings: stand frames 0-1
 			}
-			else if (fabs(pos.x) >= 0) {
-				// Walking animation: frames 2-5
-				body.setRange(2, 5, true, 8);
+			else {
+				body.setRange(2, 5, true, 8);	//walk: frames 2-5
 			}
+			wasSwing = swing;
 
 			body.display(deltaT);
 		}
@@ -254,14 +271,22 @@ void _enemyFast::takeHit(int dmg)
 
 	if (health <= 0) {
 		active = false;
-		dying = true;
 
-		// Start death animation ONCE
-		body.setTexture(deathSkin.tex);
-		body.setRange(14, 20, false, 8);
+		if (use3D) {	//death animation once, then the corpse stays
+			dying = true;
+			body.setTexture(deathSkin.tex);
+			body.setRange(14, 20, false, 8);	//death: frames 14-20 (Imp3 skin, mod's MODELDEF)
+			body.resetAnim();
+		}
 	}
 	else {
-		painTimer = 0.25f;
+		painTimer = 0.25f;	//flinch: 3 pain frames at 12 fps
+		if (use3D) {
+			body.setRange(11, 13, false, 12);
+			body.resetAnim();	//a second hit restarts the flinch
+		}
+		sndOut = pickSnd(impPain, numImpPain, lastPainSnd);
+		sndIdle = false;
 	}
 }
 
@@ -270,8 +295,8 @@ void _enemyFast::initModel(const char* dir)
 	std::string d(dir);
 
 	// Load Imp textures
-	skin.loadTex((d + "imp.png").c_str());
-	deathSkin.loadTex((d + "imp3.png").c_str());
+	skin.loadTex((d + "Imp.png").c_str());
+	deathSkin.loadTex((d + "Imp3.jpg").c_str());
 
 	// Load the Imp model
 	body.modelInit((d + "Imp.md2").c_str(), skin.tex);
@@ -296,6 +321,8 @@ void _enemyFast::resetModel()
 	attacking = false;
 	attackTime = 0;
 	painTimer = 0;
+	landedHit = false;
+	wasSwing = false;
 	wasPain = false;
 
 	if (use3D) {

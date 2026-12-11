@@ -17,6 +17,13 @@ const char* mancDieSnd[numMancDieSnds] = {    //Mancubus death sounds, one is pi
     "sound/mancubus death 3.ogg"
 };
 
+const char* impDieSnd[numImpDieSnds] = {    //Imp death sounds, one is picked at random
+    "sound/imp death 1.ogg",
+    "sound/imp death 2.ogg",
+    "sound/imp death 3.ogg",
+    "sound/imp death 4.ogg"
+};
+
     _Scene::_Scene(){   //constructor
         mse.x = mse.y = mse.z = 0;
         mseCenter.x = mseCenter.y = 0;
@@ -153,8 +160,6 @@ GLint _Scene::initGL() {
     for (int i = 0; i < numEnemyFast; i++) {
         myEnmsFast[i].mdlHeight = 1.8f;
         myEnmsFast[i].initModel("mdl/Imp/");
-
-        myEnmsFast[i].active = true;
 
         myEnmsFast[i].hitRad = 0.45f;
         myEnmsFast[i].hitH = 1.8f;
@@ -506,6 +511,8 @@ void _Scene::updateGame() {
                 }
             }
 
+            if (!myBlt[i].isLive) break;
+
             // Fast enemy hits
             for (int j = 0; j < numEnemyFast; j++) {
 
@@ -529,9 +536,7 @@ void _Scene::updateGame() {
                     if (!myEnmsFast[j].active) {
                         lastKill = myEnmsFast[j].pos;
 
-                        mySnd->playSnd(
-                            pickSnd(mancDieSnd, numMancDieSnds, lastMancDieSnd)
-                        );
+                        mySnd->playSnd(pickSnd(impDieSnd, numImpDieSnds, lastImpDieSnd));
 
                         score++;
                         showScore();
@@ -663,19 +668,17 @@ void _Scene::updateGame() {
         }
     }
 
-    // Fast enemy contact damage
+    // Fast enemy claw damage: once per swing, on the frame the claw lands
     for (int i = 0; i < fastCount; i++) {
 
-        if (!myEnmsFast[i].active) continue;
+        if (!myEnmsFast[i].active || !myEnmsFast[i].landedHit) continue;
 
         float dx = myCam->eye.x - myEnmsFast[i].pos.x;
         float dz = myCam->eye.z - myEnmsFast[i].pos.z;
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < myEnmsFast[i].hitRad + myPly->radius &&
-            myPly->hurtTimer <= 0 && myPly->isLive) {
-
+        if (distance <= myEnmsFast[i].attackRange + myEnmsFast[i].attackSlack && myPly->isLive) {  //same reach it swings from
             hurtPlayer(myEnmsFast[i].attackDamage);
         }
     }
