@@ -55,7 +55,7 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 		float hitAt = atkHitFrame / atkFps;
 		float period = atkFrames / atkFps;
 		if (prev < hitAt && attackTime >= hitAt) landedHit = true;
-		if (attackTime >= period) attackTime -= period;	//animation loops
+		if (attackTime >= period + atkRest) attackTime -= period + atkRest;	//next attack after the rest
 	}
 	else attackTime = 0;
 
@@ -150,11 +150,12 @@ void _enemySlow::drawEnms(float deltaT)
             else if (painTimer <= 0 && wasPain) { body.blendFrom(body, 0.12f); wasPain = false; }
 
             if (painTimer > 0) body.setFrame(9);	//pain
-            else if (attacking) body.setSequence("attack", true, atkFps);	//frames 6-8
+            else if (attacking && attackTime < atkFrames / atkFps) body.setSequence("attack", true, atkFps);	//frames 6-8
+            else if (attacking) body.setFrame(6);	//resting between attacks: hold the wind-up pose (the loop ends on it)
             else body.setSequence("walk", true, 6);	//frames 0-5
 
             //attack: frames 7 and 8 use the glowing skins (the setRange calls above only restart on a change)
-            int f = attacking && painTimer <= 0 ? (int)(attackTime * atkFps) % atkFrames : 0;
+            int f = attacking && painTimer <= 0 && attackTime < atkFrames / atkFps ? (int)(attackTime * atkFps) % atkFrames : 0;
             body.setTexture(f == 1 ? fireSkin.tex : f == 2 ? fireSkin2.tex : skin.tex);
             body.display(deltaT);
         }

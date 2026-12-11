@@ -41,7 +41,8 @@ public:
 	float biteFps = 10.0f;	//bite animation speed (frames 14-18)
 	int biteFrames = 5;	//frames in one bite
 	int biteHitFrame = 2;	//frame the bite lands on (Doom's demon bites on its 3rd attack frame)
-	float biteClock = 0;	//seconds into the current bite, kept in step with the ATTACK animation
+	float biteRest = 0.5f;	//seconds standing idle between bites (bite + rest = 1 s per attack)
+	float biteClock = 0;	//seconds into the current bite + rest, kept in step with the ATTACK animation
 	bool wasBiting = false;	//biting last update: a new bite starts the clock over
 	bool landedHit = false;	//true for the one update a bite lands (_Scene applies the damage)
 

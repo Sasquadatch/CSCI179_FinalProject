@@ -516,7 +516,7 @@ void _Scene::updateGame() {
 
         if (distance <= myEnmsSlow[i].attackRange + myEnmsSlow[i].attackSlack && myPly->isLive) {  //same reach it attacks from
 
-            hurtPlayer(20);  // 20 damage per hit
+            hurtPlayer(40);  // 40 damage per hit
         }
     }
 

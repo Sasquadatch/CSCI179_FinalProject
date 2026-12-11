@@ -83,18 +83,22 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
     }
     else {
         // Stop moving when close to player
-        setState(use3D ? ATTACK : IDLE);	//3D: bite at the player
         currentFrame = 0;
         animTimer = 0;
 
-        //bite clock runs with the ATTACK animation (both restart when the bite starts)
+        //bite clock: one bite animation, then a rest in the idle pose, then the next bite
         if (!wasBiting) biteClock = 0;
         float prev = biteClock;
         biteClock += deltaT;
         float hitAt = biteHitFrame / biteFps;
         float period = biteFrames / biteFps;
         if (prev < hitAt && biteClock >= hitAt) landedHit = true;
-        if (biteClock >= period) biteClock -= period;	//animation loops
+        if (biteClock >= period + biteRest) biteClock -= period + biteRest;	//next bite
+
+        //ATTACK restarts from its first frame each time it's entered, so it stays in step with the clock
+        int want = (use3D && biteClock < period) ? ATTACK : IDLE;
+        if (want != actionTrigger && use3D) Enms[want].blendFrom(Enms[actionTrigger], 0.1f);	//ease between bite and rest
+        setState(want);
         wasBiting = true;
     }
 

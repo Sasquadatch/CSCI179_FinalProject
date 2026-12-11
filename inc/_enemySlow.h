@@ -31,6 +31,7 @@ class _enemySlow
 	float atkFps = 6.0f;	//attack animation speed (frames 6-8)
 	int atkFrames = 3;	//frames in one attack
 	int atkHitFrame = 1;	//frame the attack lands on (frame 7: the cannons fire)
+	float atkRest = 0.5f;	//seconds holding the wind-up pose between attacks (attack + rest = 1 s)
 	float attackRange = 2.0f;	//walks up to this distance, then attacks (bodies touch at 1.5: bodyRad + player radius)
 	float attackSlack = 0.5f;	//keeps attacking, and still hits, until the player is this much further away
 	bool landedHit = false;	//true for the one update an attack lands (_Scene applies the damage)
