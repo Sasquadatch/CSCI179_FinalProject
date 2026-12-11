@@ -9,6 +9,9 @@ _GameState::~_GameState() {
 	delete mainMenu;
 	delete helpMenu;
 	delete popupMenu;
+	delete stageClearPage;
+	delete gameOver;
+	delete gameWin;
 
 	delete btnNewGame;
 	delete btnHelp;
@@ -32,6 +35,15 @@ void _GameState::initState() {
 
 	btnResume->initPanel("img/asset/ResumeGame.jpg");
 	btnExitPopup->initPanel("img/asset/ExitButton.jpg");
+
+	gameOver->initPanel("img/asset/gameover.png");
+	gameWin->initPanel("img/asset/gamewin.png");
+
+	gameOver->pos = { 0, 0, -4.5f };
+	gameOver->scl = { 1, 1, 1 };
+
+	gameWin->pos = { 0, 0, -4.5f };
+	gameWin->scl = { 1, 1, 1 };
 
 	crosshair->initPanel("img/asset/crosshair.png");
 
@@ -115,6 +127,12 @@ void _GameState::drawState() {
 	case STAGE_CLEAR:
 		stageClearPage->drawPanel();
 		break;
+	case GAME_OVER:
+		gameOver->drawPanel();
+		break;
+	case GAME_WIN:
+		gameWin->drawPanel();
+		break;
 	}
 
 	glMatrixMode(GL_PROJECTION);
@@ -170,6 +188,10 @@ void _GameState::processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, 
 			if (wParam == VK_RETURN) {
 				currentState = PLAYING;	//_Scene loads the next level
 			}
+		} else if (currentState == GAME_OVER) {
+			currentState = PLAYING;
+		} else if (currentState == GAME_WIN) {
+			currentState = MAIN_MENU;
 		}
 	}
 

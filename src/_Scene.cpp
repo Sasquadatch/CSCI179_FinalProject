@@ -212,8 +212,13 @@ void _Scene::drawScene() {
     }
 
     if (stateMngr->currentState == PLAYING || stateMngr->currentState == POPUP_MENU) {
-        if (stateMngr->currentState == PLAYING) updateGame();
-        drawGame();
+
+        if (stateMngr->currentState == PLAYING)
+            updateGame();
+
+        if (stateMngr->currentState == PLAYING ||
+            stateMngr->currentState == POPUP_MENU)
+            drawGame();
     }
 
     stateMngr->drawState();     //menu on top of the world
@@ -504,7 +509,6 @@ void _Scene::updateGame() {
             if (!myLvl->isBlocked(nx, oz, wr)) myEnmsSlow[i].pos.x = nx;
             if (!myLvl->isBlocked(myEnmsSlow[i].pos.x, nz, wr)) myEnmsSlow[i].pos.z = nz;
         }
-
     }
 
     separateBodies();   //no two enemies in the same spot, none inside the player
@@ -525,6 +529,21 @@ void _Scene::updateGame() {
             myPly->hurt(20);  // 20 damage per hit
             showScore();
         }
+    }
+
+    // Check if the player has died
+    if (myPly->health <= 0) {
+        myPly->health = 0;
+        myPly->isLive = false;
+
+        stateMngr->currentState = GAME_OVER;
+
+        while (ShowCursor(TRUE) < 0);
+
+        for (int i = 0; i < 256; i++)
+            myKbMs->keyHeld[i] = false;
+
+        return;
     }
 
     updateKey();
@@ -916,15 +935,19 @@ void _Scene::centerCursor(HWND hWnd) {
 
 void _Scene::showScore() {
     if (!hWndCopy) return;
+
     string title = "Doom and Gloom | Level " + to_string(myLvl->lvlNum + 1) +
-                   " | " + myWpn[curWpn]->name +
-                   " " + to_string(myWpn[curWpn]->mag) + " / " +
-                   (myWpn[curWpn]->infiniteReserve ? string("inf") : to_string(myWpn[curWpn]->reserve)) +
-                   (myWpn[curWpn]->reloading ? " (reloading)" : "") +
-                   " | Kills " + to_string(score);
+        " | Health: " + to_string(myPly->health) +
+        " | " + myWpn[curWpn]->name +
+        " " + to_string(myWpn[curWpn]->mag) + " / " +
+        (myWpn[curWpn]->infiniteReserve ? string("inf") : to_string(myWpn[curWpn]->reserve)) +
+        (myWpn[curWpn]->reloading ? " (reloading)" : "") +
+        " | Kills " + to_string(score);
+
     if (hasKey) title += " | Keycard: go to the exit";
     else if (keySpawned) title += " | Keycard dropped";
     else title += " | Enemies left " + to_string(enemiesLeft());
+
     SetWindowTextA(hWndCopy, title.c_str());
 }
 
@@ -979,21 +1002,48 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             break;
     }
 
-    //entering or leaving the game
+    // entering or leaving the game
     GameState newState = stateMngr->currentState;
+
     if (newState != prevState) {
+
         if (newState == PLAYING) {
-            if (prevState == MAIN_MENU) newGame();  //fresh start from the menu
-            if (prevState == STAGE_CLEAR) {     //teleport finished: on to the next level
-                if (myLvl->lvlNum < numLvls - 1) loadLevel(myLvl->lvlNum + 1);
-                else newGame();     //last level: back to level 1 until the win screen exists (M5)
-                mySnd->playSnd("sound/teleport.wav");   //arriving in the new level
+
+            if (prevState == MAIN_MENU) {
+                newGame();
             }
-            centerCursor(hWnd);
-            mseSettling = true;
-            while (ShowCursor(FALSE) >= 0);     //hide pointer
-        } else if (prevState == PLAYING) {
-            while (ShowCursor(TRUE) < 0);       //show pointer in the menus
+
+            else if (prevState == STAGE_CLEAR) {
+
+                if (myLvl->lvlNum < numLvls - 1) {
+                    loadLevel(myLvl->lvlNum + 1);
+                    mySnd->playSnd("sound/teleport.wav");
+                }
+                else {
+                    // Completed the final level
+                    stateMngr->currentState = GAME_WIN;
+                }
+            }
+
+            else if (prevState == GAME_OVER) {
+
+                // Restart the level where the player died
+                myPly->health = 100;
+                myPly->isLive = true;
+                myPly->hurtTimer = 0;
+
+                loadLevel(myLvl->lvlNum);
+            }
+
+            if (stateMngr->currentState == PLAYING) {
+                centerCursor(hWnd);
+                mseSettling = true;
+                while (ShowCursor(FALSE) >= 0);
+            }
+        }
+
+        else if (prevState == PLAYING) {
+            while (ShowCursor(TRUE) < 0);
         }
     }
     return 0;
