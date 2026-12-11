@@ -214,6 +214,23 @@ void _GameState::drawHUD(int health, int mag, int reserve, bool infiniteReserve)
 }
 
 
+void _GameState::drawFade(float r, float g, float b, float a)
+{
+	if (a <= 0) return;
+	beginOrtho();
+	glDisable(GL_TEXTURE_2D);
+	glColor4f(r, g, b, a > 1 ? 1 : a);
+	glBegin(GL_QUADS);
+	glVertex3f(-1, -1, 0);
+	glVertex3f(1, -1, 0);
+	glVertex3f(1, 1, 0);
+	glVertex3f(-1, 1, 0);
+	glEnd();
+	glEnable(GL_TEXTURE_2D);
+	glColor4f(1, 1, 1, 1);
+	endOrtho();
+}
+
 void _GameState::processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, float dimX, float dimY) {
 	if (uMsg == WM_KEYDOWN) {
 

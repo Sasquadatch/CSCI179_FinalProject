@@ -91,6 +91,7 @@ public:
 	float flashTime = 0.1f;	//seconds the flash stays visible
 	float raiseTime = 0.25f;	//seconds to come up after switching
 	float raiseDrop = 0.85f;	//how far below its spot it starts: fully out of view (measured 0.76 for both guns)
+	float lowered = 0;	//0..1: sinks out of view while the player dies (set by _Scene)
 
 	bool firing = false;
 	float flashTimer = 0;

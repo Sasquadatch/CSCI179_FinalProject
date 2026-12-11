@@ -32,6 +32,7 @@ public:
 	void initState();
 	void drawState();
 	void drawHUD(int health, int mag, int reserve, bool infiniteReserve);
+	void drawFade(float r, float g, float b, float a);	//full screen tint over the game
 	void processInput(UINT uMsg, WPARAM wParam, float mseX, float mseY, float dimX, float dimY);
 
 private:

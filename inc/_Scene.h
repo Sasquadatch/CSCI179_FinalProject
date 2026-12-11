@@ -145,6 +145,10 @@ class _Scene
 		void playEnemySnd(const char*, bool, vec3&);	//file, idle growl, enemy pos: quieter with distance
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title
+		void hurtPlayer(int);	//damage from an enemy: pain sound, or the death animation at 0
+		void startDeath();	//health hit 0: begin the death animation
+		bool updateDeath();	//fall and tip over, true when it finished (game over screen)
+		void drawDeathFade();	//red flash, then fade to black
 
 		static float deltaT;
 	private:
