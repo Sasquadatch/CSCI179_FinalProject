@@ -36,6 +36,8 @@ public:
 	int lastIdleSnd = -1, lastAtkSnd = -1;	//last picks, so the same one doesn't repeat twice in a row
 
 	//bite: damage lands once per bite animation, on the frame the jaws close
+	float attackRange = 1.5f;	//walks up to this distance, then bites (bodies touch at 1.1: bodyRad + player radius)
+	float attackSlack = 0.5f;	//keeps biting, and still hits, until the player is this much further away
 	float biteFps = 10.0f;	//bite animation speed (frames 14-18)
 	int biteFrames = 5;	//frames in one bite
 	int biteHitFrame = 2;	//frame the bite lands on (Doom's demon bites on its 3rd attack frame)

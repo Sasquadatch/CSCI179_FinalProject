@@ -43,8 +43,9 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
     // Calculate distance on the ground (XZ plane)
     float distance = sqrt(dx * dx + dz * dz);
 
-    // Distance at which the enemy stops
-    float stopDistance = 2.5f;
+    // Distance at which the enemy stops: close enough to bite, a little further once it's biting
+    // (so backing off a touch doesn't restart the bite before it lands)
+    float stopDistance = wasBiting ? attackRange + attackSlack : attackRange;
 
     yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 

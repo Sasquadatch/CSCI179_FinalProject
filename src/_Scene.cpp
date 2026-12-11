@@ -476,7 +476,7 @@ void _Scene::updateGame() {
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < 1.3f && myPly->isLive) {
+        if (distance <= myEnms[i].attackRange + myEnms[i].attackSlack && myPly->isLive) {  //same reach it bites from
             hurtPlayer(10);  // 10 damage per hit
         }
     }
@@ -514,7 +514,7 @@ void _Scene::updateGame() {
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < myEnmsSlow[i].hitRad + myPly->radius && myPly->isLive) {
+        if (distance <= myEnmsSlow[i].attackRange + myEnmsSlow[i].attackSlack && myPly->isLive) {  //same reach it attacks from
 
             hurtPlayer(20);  // 20 damage per hit
         }

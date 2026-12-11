@@ -41,8 +41,9 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 	// Calculate distance on the ground (XZ plane)
 	float distance = sqrt(dx * dx + dz * dz);
 
-	// Distance at which the enemy stops
-	float stopDistance = 2.5f;
+	// Distance at which the enemy stops: close enough to hit, a little further once it's attacking
+	// (so backing off a touch doesn't restart the attack before it lands)
+	float stopDistance = attacking ? attackRange + attackSlack : attackRange;
 
 	yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 	if (painTimer > 0) painTimer -= deltaT;
