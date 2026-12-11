@@ -10,7 +10,6 @@ static const char* mancAtk[numMancAtk] = {	//the mod has no Mancubus attack soun
     "sound/mancubus attack 1.ogg", "sound/mancubus attack 2.ogg", "sound/mancubus attack 3.ogg", "sound/mancubus attack 4.ogg"
 };
 static const float idleMin = 5.0f, idleMax = 12.0f;	//seconds between groans
-static const float roarGap = 1.5f;	//seconds between roars while it keeps attacking
 
 _enemySlow::_enemySlow()
 {
@@ -42,13 +41,22 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 	// Calculate distance on the ground (XZ plane)
 	float distance = sqrt(dx * dx + dz * dz);
 
-	// Distance at which the enemy stops
-	float stopDistance = 2.5f;
+	// Distance at which the enemy stops: close enough to hit, a little further once it's attacking
+	// (so backing off a touch doesn't restart the attack before it lands)
+	float stopDistance = attacking ? attackRange + attackSlack : attackRange;
 
 	yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 	if (painTimer > 0) painTimer -= deltaT;
 	attacking = (distance <= stopDistance);
-	if (attacking) attackTime += deltaT;
+	landedHit = false;
+	if (attacking && painTimer <= 0) {	//attack clock runs with the attack animation (pain restarts both)
+		float prev = attackTime;
+		attackTime += deltaT;
+		float hitAt = atkHitFrame / atkFps;
+		float period = atkFrames / atkFps;
+		if (prev < hitAt && attackTime >= hitAt) landedHit = true;
+		if (attackTime >= period + atkRest) attackTime -= period + atkRest;	//next attack after the rest
+	}
 	else attackTime = 0;
 
 	if (distance > stopDistance) {
@@ -81,11 +89,9 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 void _enemySlow::updateSounds(float deltaT, bool attack)
 {
 	if (attack) {
-		attackSndTimer -= deltaT;
-		if (!wasAttacking || attackSndTimer <= 0) {	//attack starts, or keeps going
+		if (landedHit) {	//with the attack: the cannons fire on the same frame as the damage
 			sndOut = pickSnd(mancAtk, numMancAtk, lastAtkSnd);
 			sndIdle = false;
-			attackSndTimer = roarGap;
 			idleSndTimer = randSec(idleMin, idleMax);	//no groan right after a roar
 		}
 	}
@@ -97,7 +103,6 @@ void _enemySlow::updateSounds(float deltaT, bool attack)
 			idleSndTimer = randSec(idleMin, idleMax);
 		}
 	}
-	wasAttacking = attack;
 }
 
 const char* _enemySlow::takeSound(bool& idle)
@@ -111,8 +116,6 @@ const char* _enemySlow::takeSound(bool& idle)
 void _enemySlow::resetSounds()
 {
 	sndOut = nullptr;
-	wasAttacking = false;
-	attackSndTimer = 0;
 	idleSndTimer = randSec(idleMin, idleMax);	//spread out: a level doesn't start with every enemy groaning
 }
 
@@ -147,11 +150,12 @@ void _enemySlow::drawEnms(float deltaT)
             else if (painTimer <= 0 && wasPain) { body.blendFrom(body, 0.12f); wasPain = false; }
 
             if (painTimer > 0) body.setFrame(9);	//pain
-            else if (attacking) body.setSequence("attack", true, 6);	//frames 6-8
+            else if (attacking && attackTime < atkFrames / atkFps) body.setSequence("attack", true, atkFps);	//frames 6-8
+            else if (attacking) body.setFrame(6);	//resting between attacks: hold the wind-up pose (the loop ends on it)
             else body.setSequence("walk", true, 6);	//frames 0-5
 
             //attack: frames 7 and 8 use the glowing skins (the setRange calls above only restart on a change)
-            int f = attacking && painTimer <= 0 ? (int)(attackTime * 6) % 3 : 0;
+            int f = attacking && painTimer <= 0 && attackTime < atkFrames / atkFps ? (int)(attackTime * atkFps) % atkFrames : 0;
             body.setTexture(f == 1 ? fireSkin.tex : f == 2 ? fireSkin2.tex : skin.tex);
             body.display(deltaT);
         }

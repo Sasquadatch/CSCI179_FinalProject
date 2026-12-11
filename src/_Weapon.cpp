@@ -234,6 +234,7 @@ void _Weapon::reset()
 	phase = RL_NONE;
 	phaseTimer = riseTimer = 0;
 	stopReq = false;
+	lowered = 0;
 }
 
 void _Weapon::raise()
@@ -385,6 +386,7 @@ void _Weapon::drawWeapon(float deltaT, _Camera* cam)
 			if (riseTimer > 0) drop += raiseDrop * riseTimer / dipTime;
 		}
 	}
+	drop += raiseDrop * lowered;	//player dying
 	glTranslatef(offset.x + cam->bobAmount * bobX * cos(ph),
 		offset.y - cam->bobAmount * bobY * fabs(sin(ph)) - drop,
 		offset.z);

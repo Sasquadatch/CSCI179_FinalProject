@@ -3,10 +3,12 @@
 
 auto lTime = chrono::steady_clock::now();   //init time
 
-const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at random
-    "sound/possessed death 1.wav",
-    "sound/possessed death 2.wav",
-    "sound/possessed death 3.wav"
+const char* dieSnd[numDieSnds] = {    //demon death sounds (the mod's DemonDie set), one is picked at random
+    "sound/demon death 1.ogg",
+    "sound/demon death 2.ogg",
+    "sound/demon death 3.ogg",
+    "sound/demon death 4.ogg",
+    "sound/demon death 5.ogg"
 };
 
 const char* mancDieSnd[numMancDieSnds] = {    //Mancubus death sounds, one is picked at random
@@ -107,6 +109,12 @@ GLint _Scene::initGL() {
     ammoTex.loadTex("mdl/Ammo/Shellbox.png");
     ammoMdl.modelInit("mdl/Ammo/Shellbox.md2", ammoTex.tex);    //origin on the floor
     ammoMdl.setScale(ammoScale);
+    stimTex.loadTex("mdl/Health/Stim.png");
+    stimMdl.modelInit("mdl/Health/Stim.md2", stimTex.tex);    //origin on the floor
+    stimMdl.setScale(stimScale);
+    kitTex.loadTex("mdl/Health/Kit.png");
+    kitMdl.modelInit("mdl/Health/Kit.md2", kitTex.tex);
+    kitMdl.setScale(kitScale);
     if (wpnPickMdl.md2) {
         float len = wpnPickMdl.md2->maxB[0] - wpnPickMdl.md2->minB[0];    //lies along X
         if (len > 0.0001f) wpnPickMdl.setScale(wpnLen / len);
@@ -212,7 +220,15 @@ void _Scene::drawScene() {
             drawGame();
     }
 
+    if ((stateMngr->currentState == PLAYING || stateMngr->currentState == POPUP_MENU) && !myPly->isLive)
+        drawDeathFade();    //under the HUD and the pause menu
+
     stateMngr->drawState();     //menu on top of the world
+
+    if (stateMngr->currentState == PLAYING || stateMngr->currentState == POPUP_MENU) {
+        _Weapon* w = myWpn[curWpn];
+        stateMngr->drawHUD(myPly->health, w->mag, w->reserve, w->infiniteReserve);  //numbers on the HUD bar
+    }
 }
 
 void _Scene::loadLevel(int n) {
@@ -233,6 +249,7 @@ void _Scene::loadLevel(int n) {
 
     enmCount = 0;
     ammoCount = 0;
+    hpCount = 0;
     slowCount = 0;
     fastCount = 0;
     for (int r = 0; r < myLvl->mapH; r++) {
@@ -270,6 +287,17 @@ void _Scene::loadLevel(int n) {
                 ammoPos[ammoCount].y = groundY;
                 ammoLive[ammoCount] = true;
                 ammoCount++;
+                break;
+            case 'h': case 'm':     //health: stimpack or medikit
+                if (hpCount >= numHealthPck) {
+                    cout << "Level " << n + 1 << ": more 'h'/'m' cells than numHealthPck (" << numHealthPck << "), extra ignored" << endl;
+                    break;
+                }
+                hpPos[hpCount] = myLvl->cellPos(c, r);
+                hpPos[hpCount].y = groundY;
+                hpLive[hpCount] = true;
+                hpKit[hpCount] = (myLvl->map[r][c] == 'm');
+                hpCount++;
                 break;
             case 'b':   //brute: the slow 3-hit enemy
                 if (slowCount >= numEnemySlow) {
@@ -362,6 +390,11 @@ void _Scene::newGame() {
 }
 
 void _Scene::updateGame() {
+    if (!myPly->isLive) {   //dying: no control, the death animation plays out
+        updateDeath();
+        return;
+    }
+
     float oldX = myCam->eye.x;
     float oldZ = myCam->eye.z;
     myKbMs->keyPressed(myCam, _Scene::deltaT);    //WASD, sprint, jump, arrow keys
@@ -430,7 +463,7 @@ void _Scene::updateGame() {
                     // Flinches until its health runs out, then dead (dead for the rest of the level)
                     if (myEnms[j].takeHit(myBlt[i].damage)) {
                         lastKill = myEnms[j].pos;
-                        playDieSnd();   //one of three death sounds
+                        playDieSnd();   //one of the demon death sounds
 
                         score++;
                         showScore();
@@ -539,19 +572,18 @@ void _Scene::updateGame() {
         }
     }
 
-    // Regular enemy contact damage
+    // Regular enemy bite damage: once per bite animation, when the jaws close
     for (int i = 0; i < enmCount; i++) {
 
-        if (!myEnms[i].active) continue;
+        if (!myEnms[i].active || !myEnms[i].landedHit) continue;
 
         float dx = myCam->eye.x - myEnms[i].pos.x;
         float dz = myCam->eye.z - myEnms[i].pos.z;
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < 1.3f && myPly->hurtTimer <= 0 && myPly->isLive) {
-            myPly->hurt(10);  // 10 damage per hit
-            showScore();
+        if (distance <= myEnms[i].attackRange + myEnms[i].attackSlack && myPly->isLive) {  //same reach it bites from
+            hurtPlayer(10);  // 10 damage per hit
         }
     }
 
@@ -615,21 +647,19 @@ void _Scene::updateGame() {
 
     separateBodies();   //no two enemies in the same spot, none inside the player
 
-    // Bulky enemy contact damage
+    // Bulky enemy attack damage: once per attack animation, when the cannons fire
     for (int i = 0; i < slowCount; i++) {
 
-        if (!myEnmsSlow[i].active) continue;
+        if (!myEnmsSlow[i].active || !myEnmsSlow[i].landedHit) continue;
 
         float dx = myCam->eye.x - myEnmsSlow[i].pos.x;
         float dz = myCam->eye.z - myEnmsSlow[i].pos.z;
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < myEnmsSlow[i].hitRad + myPly->radius &&
-            myPly->hurtTimer <= 0 && myPly->isLive) {
+        if (distance <= myEnmsSlow[i].attackRange + myEnmsSlow[i].attackSlack && myPly->isLive) {  //same reach it attacks from
 
-            myPly->hurt(20);  // 20 damage per hit
-            showScore();
+            hurtPlayer(40);  // 40 damage per hit
         }
     }
 
@@ -646,29 +676,20 @@ void _Scene::updateGame() {
         if (distance < myEnmsFast[i].hitRad + myPly->radius &&
             myPly->hurtTimer <= 0 && myPly->isLive) {
 
-            myPly->hurt(myEnmsFast[i].attackDamage);
-            showScore();
+            hurtPlayer(myEnmsFast[i].attackDamage);
         }
     }
 
-    // Check if the player has died
+    // Check if the player has died: play the death animation before the game over screen
     if (myPly->health <= 0) {
-        myPly->health = 0;
-        myPly->isLive = false;
-
-        stateMngr->currentState = GAME_OVER;
-
-        while (ShowCursor(TRUE) < 0);
-
-        for (int i = 0; i < 256; i++)
-            myKbMs->keyHeld[i] = false;
-
+        startDeath();
         return;
     }
 
     updateKey();
     updateWpnPickup();
     updateAmmoPickups();
+    updateHealthPickups();
 
     _Weapon* w = myWpn[curWpn];
     if (w->updateWeapon(_Scene::deltaT)) showScore();     //reload, auto reload on an empty magazine
@@ -714,6 +735,7 @@ void _Scene::drawGame() {
     drawKey();
     drawWpnPickup();
     drawAmmoPickups();
+    drawHealthPickups();
 
     glDisable(GL_FOG);
 
@@ -794,6 +816,37 @@ void _Scene::drawAmmoPickups() {
         glRotatef(keySpin, 0, 1, 0);   //turns slowly so it catches the eye
         glColor4f(1, 1, 1, 1);
         ammoMdl.display(_Scene::deltaT);
+        glPopMatrix();
+    }
+}
+
+void _Scene::updateHealthPickups() {
+    if (myPly->health >= maxPlyHealth) return;     //full health: everything stays on the floor (like Doom)
+    for (int i = 0; i < hpCount; i++) {
+        if (!hpLive[i]) continue;
+        float dx = myCam->eye.x - hpPos[i].x;
+        float dz = myCam->eye.z - hpPos[i].z;
+        if (dx * dx + dz * dz >= keyGrab * keyGrab) continue;
+
+        myPly->health += hpKit[i] ? kitHeal : stimHeal;
+        if (myPly->health > maxPlyHealth) myPly->health = maxPlyHealth;
+        hpLive[i] = false;
+        mySnd->playSnd("sound/item up.wav");
+        showScore();
+        if (myPly->health >= maxPlyHealth) return;     //full now: leave the rest
+    }
+}
+
+void _Scene::drawHealthPickups() {
+    for (int i = 0; i < hpCount; i++) {
+        if (!hpLive[i]) continue;
+        _Anim3D& mdl = hpKit[i] ? kitMdl : stimMdl;
+        if (!mdl.md2) continue;
+        glPushMatrix();
+        glTranslatef(hpPos[i].x, hpPos[i].y, hpPos[i].z);    //sits on the floor
+        glRotatef(keySpin, 0, 1, 0);   //turns slowly like the shell boxes
+        glColor4f(1, 1, 1, 1);
+        mdl.display(_Scene::deltaT);
         glPopMatrix();
     }
 }
@@ -1047,6 +1100,65 @@ void _Scene::centerCursor(HWND hWnd) {
     SetCursorPos(pt.x, pt.y);
 }
 
+void _Scene::hurtPlayer(int dmg) {
+    myPly->hurt(dmg);
+    if (myPly->isLive) mySnd->playSnd("sound/player pain.wav");    //a killing blow plays the death sound instead (startDeath)
+    showScore();
+}
+
+void _Scene::startDeath() {
+    mySnd->playSnd("sound/player death.wav");
+    myPly->health = 0;
+    myPly->isLive = false;
+    myPly->deathTimer = 0;
+    myPly->deathStartY = myCam->eye.y;
+    myCam->velX = myCam->velZ = 0;
+    _Weapon* w = myWpn[curWpn];
+    w->reset();     //no reload or flash carried into the fall
+    for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
+    showScore();
+}
+
+bool _Scene::updateDeath() {
+    myPly->deathTimer += _Scene::deltaT;
+    float d = myPly->deathTimer;
+
+    //fall: fast at first, settles on the floor (ease out)
+    float t = d / myPly->deathFall;
+    if (t > 1) t = 1;
+    float e = 1 - (1 - t) * (1 - t);
+
+    myCam->eye.y = myPly->deathStartY + (myPly->deathEyeY - myPly->deathStartY) * e;
+
+    //tip over sideways: roll the up vector around the view direction
+    float roll = myPly->deathRoll * e * PI / 180.0;
+    float yaw = myCam->rot.x * PI / 180.0;
+    myCam->up.x = sin(roll) * cos(yaw);     //right vector is (cos yaw, 0, sin yaw)
+    myCam->up.y = cos(roll);
+    myCam->up.z = sin(roll) * sin(yaw);
+    myCam->rotateXY();
+
+    myWpn[curWpn]->lowered = e;     //gun drops out of view as the player falls
+
+    if (d < myPly->deathTime) return false;
+
+    //animation over: game over screen
+    stateMngr->currentState = GAME_OVER;
+    while (ShowCursor(TRUE) < 0);
+    for (int i = 0; i < 256; i++) myKbMs->keyHeld[i] = false;
+    return true;
+}
+
+void _Scene::drawDeathFade() {
+    float d = myPly->deathTimer;
+    float red = 0.45f * (1 - d / 0.6f);    //hit flash, gone after 0.6 s
+    if (red > 0) stateMngr->drawFade(0.8f, 0.0f, 0.0f, red);
+
+    float fadeStart = myPly->deathTime - 1.0f;     //last second goes to black
+    float black = (d - fadeStart) / 1.0f;
+    if (black > 0) stateMngr->drawFade(0.0f, 0.0f, 0.0f, black);
+}
+
 void _Scene::showScore() {
     if (!hWndCopy) return;
 
@@ -1067,15 +1179,16 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
     hWndCopy = hWnd;
     GameState prevState = stateMngr->currentState;
+    bool canAct = (prevState == PLAYING && myPly->isLive);     //no control while the death animation plays
 
     switch (uMsg) {
         case WM_KEYDOWN:
             myKbMs->wparam = wParam;
             myKbMs->keyDown();
-            if (prevState == PLAYING && wParam >= '1' && wParam < '1' + numLvls) loadLevel(wParam - '1');   //level select (debug)
-            if (prevState == PLAYING && wParam == 'F' && !(lParam & 0x40000000)) pressBtn();   //exit button
-            if (prevState == PLAYING && wParam == 'Q' && !(lParam & 0x40000000)) nextWpn();   //switch weapon
-            if (prevState == PLAYING && wParam == 'R' && !(lParam & 0x40000000)) reloadWpn();     //reload
+            if (canAct && wParam >= '1' && wParam < '1' + numLvls) loadLevel(wParam - '1');   //level select (debug)
+            if (canAct && wParam == 'F' && !(lParam & 0x40000000)) pressBtn();   //exit button
+            if (canAct && wParam == 'Q' && !(lParam & 0x40000000)) nextWpn();   //switch weapon
+            if (canAct && wParam == 'R' && !(lParam & 0x40000000)) reloadWpn();     //reload
             if (!(lParam & 0x40000000))     //held key repeat must not flip the menus back and forth
                 stateMngr->processInput(uMsg, wParam, mseX, mseY, dimX, dimY);
             break;
@@ -1085,7 +1198,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
             break;
         case WM_LBUTTONDOWN:
             stateMngr->processInput(uMsg, wParam, mseX, mseY, dimX, dimY);
-            if (prevState == PLAYING) shoot();
+            if (canAct) shoot();
             break;
         case WM_RBUTTONDOWN:
             break;
@@ -1093,7 +1206,7 @@ int _Scene::WndMsg(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
         case WM_RBUTTONUP:
             break;
         case WM_MOUSEMOVE:
-            if (prevState == PLAYING) {     //mouse look
+            if (canAct) {     //mouse look
                 POINT pt;
                 GetCursorPos(&pt);
                 ScreenToClient(hWnd, &pt);
