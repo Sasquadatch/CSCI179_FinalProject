@@ -25,7 +25,7 @@
 #define numWpn 2	//pistol, shotgun
 #define numAmmoPck 10	//most 'a' cells (shell boxes) in one level (level 6 has 8)
 #define numHealthPck 12	//most 'h' + 'm' cells (stimpacks + medikits) in one level (level 6 has 9)
-#define numDieSnds 3	//enemy death sounds to pick from
+#define numDieSnds 5	//demon death sounds to pick from
 #define numMancDieSnds 3	//Mancubus death sounds to pick from
 #define numEnms 24	//most 'g'/'s' cells in one level (level 6 has 21)
 #define numEnemySlow 8	//most 'b' cells in one level (level 6 has 7)
@@ -156,7 +156,7 @@ class _Scene
 		void pushApart(vec3&, float, float, vec3&, float, float, float);	//a, a body rad, a wall rad, b, b body rad, b wall rad, share of the push a takes (0..1)
 		void separateBodies();	//enemies out of each other and out of the player
 		void pushPlayerOut();	//player out of the enemies
-		void playDieSnd();	//random enemy death sound
+		void playDieSnd();	//random demon death sound
 		void playEnemySnd(const char*, bool, vec3&);	//file, idle growl, enemy pos: quieter with distance
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title

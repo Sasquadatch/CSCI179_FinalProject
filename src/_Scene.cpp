@@ -3,10 +3,12 @@
 
 auto lTime = chrono::steady_clock::now();   //init time
 
-const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at random
-    "sound/possessed death 1.wav",
-    "sound/possessed death 2.wav",
-    "sound/possessed death 3.wav"
+const char* dieSnd[numDieSnds] = {    //demon death sounds (the mod's DemonDie set), one is picked at random
+    "sound/demon death 1.ogg",
+    "sound/demon death 2.ogg",
+    "sound/demon death 3.ogg",
+    "sound/demon death 4.ogg",
+    "sound/demon death 5.ogg"
 };
 
 const char* mancDieSnd[numMancDieSnds] = {    //Mancubus death sounds, one is picked at random
@@ -412,7 +414,7 @@ void _Scene::updateGame() {
                     // Flinches until its health runs out, then dead (dead for the rest of the level)
                     if (myEnms[j].takeHit(myBlt[i].damage)) {
                         lastKill = myEnms[j].pos;
-                        playDieSnd();   //one of three death sounds
+                        playDieSnd();   //one of the demon death sounds
 
                         score++;
                         showScore();
