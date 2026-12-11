@@ -10,7 +10,6 @@ static const char* demonAtk[numDemonAtk] = {
     "sound/demon attack 1.ogg", "sound/demon attack 2.ogg", "sound/demon attack 3.ogg", "sound/demon attack 4.ogg"
 };
 static const float idleMin = 4.0f, idleMax = 10.0f;	//seconds between growls
-static const float biteGap = 1.2f;	//seconds between bite sounds while it keeps biting
 
 _Enemy::_Enemy() {
 	pos.x = 0;
@@ -35,6 +34,7 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
 
 
     moveSpeed = enemySpeed; 
+    landedHit = false;
 
     // Calculate direction toward player
     float dx = playerPos.x - pos.x;
@@ -49,7 +49,7 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
     yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 
     if (inPain) {	//flinch in place until the pain animation is back where it started
-        if (!Enms[PAIN].isFinished()) return;
+        if (!Enms[PAIN].isFinished()) { wasBiting = false; return; }
         inPain = false;
         int next = (distance > stopDistance) ? (dx < 0 ? RUNL : RUNR) : (use3D ? ATTACK : IDLE);
         Enms[next].blendFrom(Enms[PAIN], 0.08f);	//ease out of the pain pose
@@ -69,6 +69,7 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
 
         // Set walking state
         setState(dx < 0 ? RUNL : RUNR);
+        wasBiting = false;
 
         // Animate walking
         animTimer += deltaT;
@@ -84,6 +85,16 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
         setState(use3D ? ATTACK : IDLE);	//3D: bite at the player
         currentFrame = 0;
         animTimer = 0;
+
+        //bite clock runs with the ATTACK animation (both restart when the bite starts)
+        if (!wasBiting) biteClock = 0;
+        float prev = biteClock;
+        biteClock += deltaT;
+        float hitAt = biteHitFrame / biteFps;
+        float period = biteFrames / biteFps;
+        if (prev < hitAt && biteClock >= hitAt) landedHit = true;
+        if (biteClock >= period) biteClock -= period;	//animation loops
+        wasBiting = true;
     }
 
     updateSounds(deltaT, distance <= stopDistance);
@@ -91,11 +102,9 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
 
 void _Enemy::updateSounds(float deltaT, bool attacking) {
     if (attacking) {
-        attackSndTimer -= deltaT;
-        if (!wasAttacking || attackSndTimer <= 0) {	//bite starts, or keeps going
+        if (landedHit) {	//with the bite: the jaws close on the same frame as the damage
             sndOut = pickSnd(demonAtk, numDemonAtk, lastAtkSnd);
             sndIdle = false;
-            attackSndTimer = biteGap;
             idleSndTimer = randSec(idleMin, idleMax);	//no growl right after a bite
         }
     }
@@ -107,7 +116,6 @@ void _Enemy::updateSounds(float deltaT, bool attacking) {
             idleSndTimer = randSec(idleMin, idleMax);
         }
     }
-    wasAttacking = attacking;
 }
 
 const char* _Enemy::takeSound(bool& idle) {
@@ -119,8 +127,6 @@ const char* _Enemy::takeSound(bool& idle) {
 
 void _Enemy::resetSounds() {
     sndOut = nullptr;
-    wasAttacking = false;
-    attackSndTimer = 0;
     idleSndTimer = randSec(idleMin, idleMax);	//spread out: a level doesn't start with every enemy growling
 }
 
@@ -224,7 +230,7 @@ void _Enemy::initModel(const char* mdl, const char* skin, const char* dieMdl, co
     Enms[IDLE].setSequence("idle", true, 4);	//frames 0-1
     Enms[RUNL].setSequence("run", true, 12);	//frames 2-11
     Enms[RUNR].setSequence("run", true, 12);
-    Enms[ATTACK].setSequence("bite", true, 10);	//frames 14-18
+    Enms[ATTACK].setSequence("bite", true, biteFps);	//frames 14-18
     Enms[PAIN].setSequence("pain", false, 8, true);	//frames 12-13-12: plays forward then back
     for (int s = IDLE; s <= ATTACK; s++) Enms[s].setHeight(1.0f);	//1 unit tall, siz scales it
     Enms[PAIN].setHeight(1.0f);

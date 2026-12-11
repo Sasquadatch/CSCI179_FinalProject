@@ -466,17 +466,17 @@ void _Scene::updateGame() {
         }
     }
 
-    // Regular enemy contact damage
+    // Regular enemy bite damage: once per bite animation, when the jaws close
     for (int i = 0; i < enmCount; i++) {
 
-        if (!myEnms[i].active) continue;
+        if (!myEnms[i].active || !myEnms[i].landedHit) continue;
 
         float dx = myCam->eye.x - myEnms[i].pos.x;
         float dz = myCam->eye.z - myEnms[i].pos.z;
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < 1.3f && myPly->hurtTimer <= 0 && myPly->isLive) {
+        if (distance < 1.3f && myPly->isLive) {
             hurtPlayer(10);  // 10 damage per hit
         }
     }
@@ -504,18 +504,17 @@ void _Scene::updateGame() {
 
     separateBodies();   //no two enemies in the same spot, none inside the player
 
-    // Bulky enemy contact damage
+    // Bulky enemy attack damage: once per attack animation, when the cannons fire
     for (int i = 0; i < slowCount; i++) {
 
-        if (!myEnmsSlow[i].active) continue;
+        if (!myEnmsSlow[i].active || !myEnmsSlow[i].landedHit) continue;
 
         float dx = myCam->eye.x - myEnmsSlow[i].pos.x;
         float dz = myCam->eye.z - myEnmsSlow[i].pos.z;
 
         float distance = sqrt(dx * dx + dz * dz);
 
-        if (distance < myEnmsSlow[i].hitRad + myPly->radius &&
-            myPly->hurtTimer <= 0 && myPly->isLive) {
+        if (distance < myEnmsSlow[i].hitRad + myPly->radius && myPly->isLive) {
 
             hurtPlayer(20);  // 20 damage per hit
         }

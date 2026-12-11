@@ -28,6 +28,10 @@ class _enemySlow
 	int deathPart = 0;	//1 or 2 while dying
 	bool attacking = false;	//close to the player: attack frames
 	float attackTime = 0;	//seconds into the attack loop, picks the glowing skin
+	float atkFps = 6.0f;	//attack animation speed (frames 6-8)
+	int atkFrames = 3;	//frames in one attack
+	int atkHitFrame = 1;	//frame the attack lands on (frame 7: the cannons fire)
+	bool landedHit = false;	//true for the one update an attack lands (_Scene applies the damage)
 	bool wasPain = false;	//pain pose showing last frame: blend in and out of it
 	float painTimer = 0;	//> 0: pain frame after a hit
 	float yaw = 0;	//degrees about Y, the model faces +X at 0
@@ -40,8 +44,6 @@ class _enemySlow
 	const char* sndOut = nullptr;
 	bool sndIdle = false;
 	float idleSndTimer = 0;	//counts down to the next groan while it isn't attacking
-	float attackSndTimer = 0;	//counts down to the next roar while it keeps attacking
-	bool wasAttacking = false;	//attacking last update: a new attack starts with a roar
 	int lastIdleSnd = -1, lastAtkSnd = -1;	//last picks, so the same one doesn't repeat twice in a row
 
 	_TexLdr myTex[2];
