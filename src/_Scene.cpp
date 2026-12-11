@@ -168,9 +168,6 @@ GLint _Scene::initGL() {
 
         myEnmsFast[i].moveSpeed = 4.0f;
 
-        myEnmsFast[i].health = 5;
-        myEnmsFast[i].maxHealth = 5;
-
         myEnmsFast[i].attackDamage = 25;
     }
 
