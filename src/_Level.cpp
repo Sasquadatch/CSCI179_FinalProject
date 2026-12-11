@@ -4,11 +4,11 @@
 const char* lvlFile[numLvls] = {"lvl/level1.txt", "lvl/level2.txt", "lvl/level3.txt",
 	"lvl/level4.txt", "lvl/level5.txt", "lvl/level6.txt"};
 const char* wallFile[numLvls] = {"img/lvl/wall1.jpg", "img/lvl/wall2.jpg", "img/lvl/wall3.jpg",	//brick, metal, rock
-	"img/lvl/wall4.jpg", "img/lvl/wall5.jpg", "img/lvl/wall6.jpg"};	//heat panels, marble, obsidian
+	"img/lvl/wall4.jpg", "img/lvl/wall5.jpg", "img/lvl/wall6.jpg"};	//sci-fi panels, dark slate marble, obsidian
 const char* floorFile[numLvls] = {"img/lvl/floor1.jpg", "img/lvl/floor2.jpg", "img/lvl/floor3.jpg",	//stone slabs, concrete tiles, dark brick
-	"img/lvl/floor4.jpg", "img/lvl/floor5.jpg", "img/lvl/floor6.jpg"};	//concrete slabs, marble diamonds, lava
+	"img/lvl/floor4.jpg", "img/lvl/floor5.jpg", "img/lvl/floor6.jpg"};	//studded metal, dark porcelain tiles, lava
 const char* roofFile[numLvls] = {"img/lvl/roof1.jpg", "img/lvl/roof2.jpg", "img/lvl/roof3.jpg",	//wood logs, riveted metal, concrete planks
-	"img/lvl/roof4.jpg", "img/lvl/roof5.jpg", "img/lvl/roof6.jpg"};	//metal grate, marble tiles, canyon rock (same image as wall3)
+	"img/lvl/roof4.jpg", "img/lvl/roof5.jpg", "img/lvl/roof6.jpg"};	//riveted metal, dark stone, obsidian slabs
 const float lvlTint[numLvls][3] = {
 	{1.0, 1.0, 1.0},
 	{0.7, 0.8, 1.0},	//cold blue
