@@ -59,8 +59,8 @@ class _enemySlow
 	float moveSpeed = 1.5f;
 
 	// Health
-	int health = 30;	//3 pistol bullets
-	int maxHealth = 30;
+	int health = 100;	//3 pistol bullets
+	int maxHealth = 100;
 
 	// Enemy respawn
 	float respawnTimer = 0.0f;
