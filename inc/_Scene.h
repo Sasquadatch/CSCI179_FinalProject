@@ -15,6 +15,7 @@
 #include<_FallingObj.h>
 #include<_Enemy.h>
 #include<_enemySlow.h>
+#include<_enemyFast.h>
 #include<_Player.h>
 #include<_Level.h>
 #include<_Weapon.h>
@@ -28,6 +29,7 @@
 #define numMancDieSnds 3	//Mancubus death sounds to pick from
 #define numEnms 24	//most 'g'/'s' cells in one level (level 6 has 21)
 #define numEnemySlow 8	//most 'b' cells in one level (level 6 has 7)
+#define numEnemyFast 12	
 
 using namespace std;
 
@@ -57,10 +59,13 @@ class _Scene
 		_Bullets myBlt[numBlt];
 		_Enemy myEnms[numEnms];
 		_enemySlow myEnmsSlow[numEnemySlow];
+		_enemyFast myEnmsFast[numEnemyFast];
 		vec3 slowHome[numEnemySlow];	//spawn cell of each slow enemy in the current level
 		vec3 enmHome[numEnms];	//spawn cell of each enemy in the current level
+		vec3 fastHome[numEnemyFast];
 		int enmCount = 0;	//enemies placed by the current level ('g' and 's' cells)
 		int slowCount = 0;	//slow enemies placed by the current level ('b' cells)
+		int fastCount = 0;
 		GLUquadric* quadric = nullptr;
 
 		float dimX, dimY;

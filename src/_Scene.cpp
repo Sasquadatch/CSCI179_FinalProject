@@ -141,6 +141,26 @@ GLint _Scene::initGL() {
 
     }
 
+    // Initialize Fast Enemies (Imp)
+    for (int i = 0; i < numEnemyFast; i++) {
+        myEnmsFast[i].mdlHeight = 1.8f;
+        myEnmsFast[i].initModel("mdl/Imp/");
+
+        myEnmsFast[i].active = true;
+
+        myEnmsFast[i].hitRad = 0.45f;
+        myEnmsFast[i].hitH = 1.8f;
+        myEnmsFast[i].wallRad = 0.4f;
+        myEnmsFast[i].bodyRad = 0.4f;
+
+        myEnmsFast[i].moveSpeed = 4.0f;
+
+        myEnmsFast[i].health = 5;
+        myEnmsFast[i].maxHealth = 5;
+
+        myEnmsFast[i].attackDamage = 25;
+    }
+
     newGame();
 
     cout << "initGL done" << endl;
@@ -214,6 +234,7 @@ void _Scene::loadLevel(int n) {
     enmCount = 0;
     ammoCount = 0;
     slowCount = 0;
+    fastCount = 0;
     for (int r = 0; r < myLvl->mapH; r++) {
         for (int c = 0; c < myLvl->mapW; c++) {
             switch (myLvl->map[r][c]) {
@@ -259,6 +280,19 @@ void _Scene::loadLevel(int n) {
                 slowHome[slowCount].y = groundY;
                 slowCount++;
                 break;
+
+            case 'f':   // fast enemy
+                if (fastCount >= numEnemyFast) {
+                    cout << "Level " << n + 1
+                        << ": more 'f' cells than numEnemyFast ("
+                        << numEnemyFast << "), extra ignored" << endl;
+                    break;
+                }
+
+                fastHome[fastCount] = myLvl->cellPos(c, r);
+                fastHome[fastCount].y = groundY;
+                fastCount++;
+                break;
             }
         }
     }
@@ -284,6 +318,21 @@ void _Scene::loadLevel(int n) {
         myEnmsSlow[i].currentFrame = 0;
         myEnmsSlow[i].resetModel();    //alive again: no corpse, walking
         myEnmsSlow[i].resetSounds();
+    }
+
+    // Reset fast enemies
+    for (int i = 0; i < numEnemyFast; i++) {
+        myEnmsFast[i].active = (i < fastCount);
+
+        if (i < fastCount)
+            myEnmsFast[i].pos = fastHome[i];
+
+        myEnmsFast[i].health = myEnmsFast[i].maxHealth;
+        myEnmsFast[i].respawnTimer = 0;
+        myEnmsFast[i].currentFrame = 0;
+
+        myEnmsFast[i].resetModel();
+        myEnmsFast[i].resetSounds();
     }
 
     myCam->rot.x = 135;    //face into the first room
@@ -423,6 +472,43 @@ void _Scene::updateGame() {
                     break;
                 }
             }
+
+            // Fast enemy hits
+            for (int j = 0; j < numEnemyFast; j++) {
+
+                if (!myEnmsFast[j].active) continue;
+
+                float dx = myBlt[i].pos.x - myEnmsFast[j].pos.x;
+                float dz = myBlt[i].pos.z - myEnmsFast[j].pos.z;
+
+                float r = myEnmsFast[j].hitRad + myBlt[i].radius;
+                float h = myBlt[i].pos.y - myEnmsFast[j].pos.y;
+
+                if (dx * dx + dz * dz < r * r &&
+                    h >= 0 && h <= myEnmsFast[j].hitH) {
+
+                    myEnmsFast[j].takeHit(myBlt[i].damage);
+
+                    myBlt[i].isLive = false;
+                    myBlt[i].actionTrigger = myBlt[i].HIT;
+
+                    // Award score when fast enemy dies
+                    if (!myEnmsFast[j].active) {
+                        lastKill = myEnmsFast[j].pos;
+
+                        mySnd->playSnd(
+                            pickSnd(mancDieSnd, numMancDieSnds, lastMancDieSnd)
+                        );
+
+                        score++;
+                        showScore();
+                    }
+
+                    break;
+                }
+            }
+
+            if (!myBlt[i].isLive) break;
         }
     }
 
@@ -490,6 +576,43 @@ void _Scene::updateGame() {
         }
     }
 
+    // Fast enemy movement
+    for (int i = 0; i < fastCount; i++) {
+
+        if (myEnmsFast[i].active) {
+
+            float ox = myEnmsFast[i].pos.x;
+            float oz = myEnmsFast[i].pos.z;
+
+            myEnmsFast[i].update(
+                deltaT,
+                myCam->eye,
+                myCam->des,
+                4.0f
+            );
+
+            // Play Mancubus placeholder sounds
+            bool idle;
+
+            if (const char* snd = myEnmsFast[i].takeSound(idle))
+                playEnemySnd(snd, idle, myEnmsFast[i].pos);
+
+            float nx = myEnmsFast[i].pos.x;
+            float nz = myEnmsFast[i].pos.z;
+            float wr = myEnmsFast[i].wallRad;
+
+            // Wall collision and sliding
+            myEnmsFast[i].pos.x = ox;
+            myEnmsFast[i].pos.z = oz;
+
+            if (!myLvl->isBlocked(nx, oz, wr))
+                myEnmsFast[i].pos.x = nx;
+
+            if (!myLvl->isBlocked(myEnmsFast[i].pos.x, nz, wr))
+                myEnmsFast[i].pos.z = nz;
+        }
+    }
+
     separateBodies();   //no two enemies in the same spot, none inside the player
 
     // Bulky enemy contact damage
@@ -506,6 +629,24 @@ void _Scene::updateGame() {
             myPly->hurtTimer <= 0 && myPly->isLive) {
 
             myPly->hurt(20);  // 20 damage per hit
+            showScore();
+        }
+    }
+
+    // Fast enemy contact damage
+    for (int i = 0; i < fastCount; i++) {
+
+        if (!myEnmsFast[i].active) continue;
+
+        float dx = myCam->eye.x - myEnmsFast[i].pos.x;
+        float dz = myCam->eye.z - myEnmsFast[i].pos.z;
+
+        float distance = sqrt(dx * dx + dz * dz);
+
+        if (distance < myEnmsFast[i].hitRad + myPly->radius &&
+            myPly->hurtTimer <= 0 && myPly->isLive) {
+
+            myPly->hurt(myEnmsFast[i].attackDamage);
             showScore();
         }
     }
@@ -569,6 +710,7 @@ void _Scene::drawGame() {
     for (int i = 0; i < numEnms; i++) {myEnms[i].drawEnms(deltaT);}
     for (int i = 0; i < numBlt; i++) myBlt[i].drawBlt();
     for (int i = 0; i < numEnemySlow; i++) { myEnmsSlow[i].drawEnms(deltaT); }
+    for (int i = 0; i < numEnemyFast; i++) { myEnmsFast[i].drawEnms(deltaT); }
     drawKey();
     drawWpnPickup();
     drawAmmoPickups();
@@ -715,6 +857,29 @@ void _Scene::separateBodies() {
                 pushApart(myEnmsSlow[i].pos, myEnmsSlow[i].bodyRad, myEnmsSlow[i].wallRad, myEnmsSlow[j].pos, myEnmsSlow[j].bodyRad, myEnmsSlow[j].wallRad, 0.5f);
             }
         }
+        // Fast enemies separated from regular enemies
+        for (int i = 0; i < fastCount; i++) {
+            if (!myEnmsFast[i].active) continue;
+
+            for (int j = 0; j < enmCount; j++) {
+                if (!myEnms[j].active) continue;
+                pushApart(myEnmsFast[i].pos, myEnmsFast[i].bodyRad, myEnmsFast[i].wallRad, myEnms[j].pos, myEnms[j].bodyRad, 0.5f, 0.5f );
+            }
+
+            // Separate from slow enemies
+            for (int j = 0; j < slowCount; j++) {
+                if (!myEnmsSlow[j].active) continue;
+
+                pushApart(myEnmsFast[i].pos, myEnmsFast[i].bodyRad, myEnmsFast[i].wallRad, myEnmsSlow[j].pos, myEnmsSlow[j].bodyRad, myEnmsSlow[j].wallRad, 0.5f );
+            }
+
+            // Separate from other fast enemies
+            for (int j = i + 1; j < fastCount; j++) {
+                if (!myEnmsFast[j].active) continue;
+
+                pushApart( myEnmsFast[i].pos,  myEnmsFast[i].bodyRad, myEnmsFast[i].wallRad, myEnmsFast[j].pos, myEnmsFast[j].bodyRad, myEnmsFast[j].wallRad, 0.5f );
+            }
+        }
     }
 
     //the player doesn't get shoved: enemies step back out of the player
@@ -722,6 +887,9 @@ void _Scene::separateBodies() {
         if (myEnms[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnms[i].pos, myEnms[i].bodyRad, 0.5f, 0.0f);
     for (int i = 0; i < slowCount; i++)
         if (myEnmsSlow[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnmsSlow[i].pos, myEnmsSlow[i].bodyRad, myEnmsSlow[i].wallRad, 0.0f);
+    for (int i = 0; i < fastCount; i++)
+        if (myEnmsFast[i].active)
+            pushApart(myCam->eye, myPly->radius, myPly->radius,myEnmsFast[i].pos, myEnmsFast[i].bodyRad, myEnmsFast[i].wallRad,0.0f);
 }
 
 void _Scene::pushPlayerOut() {
@@ -729,12 +897,15 @@ void _Scene::pushPlayerOut() {
         if (myEnms[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnms[i].pos, myEnms[i].bodyRad, 0.5f, 1.0f);
     for (int i = 0; i < slowCount; i++)
         if (myEnmsSlow[i].active) pushApart(myCam->eye, myPly->radius, myPly->radius, myEnmsSlow[i].pos, myEnmsSlow[i].bodyRad, myEnmsSlow[i].wallRad, 1.0f);
+    for (int i = 0; i < fastCount; i++)
+        if (myEnmsFast[i].active) pushApart( myCam->eye,myPly->radius, myPly->radius, myEnmsFast[i].pos, myEnmsFast[i].bodyRad, myEnmsFast[i].wallRad, 1.0f);
 }
 
 int _Scene::enemiesLeft() {
     int n = 0;
     for (int i = 0; i < enmCount; i++) if (myEnms[i].active) n++;
     for (int i = 0; i < slowCount; i++) if (myEnmsSlow[i].active) n++;
+    for (int i = 0; i < fastCount; i++) if (myEnmsFast[i].active) n++;
     return n;
 }
 
