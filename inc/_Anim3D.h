@@ -45,8 +45,9 @@ public:
 
     // --- Keyframe (.md2 / .md3) playback. modelInit picks this path from the file extension. ---
     // Assimp is still used for every other format; these calls do nothing for Assimp models.
-    void setRange(int first, int last, bool loop = true, float fps = 8.0f);   //frames to play; restarts only if the range changed
-    bool setSequence(const char* namePrefix, bool loop = true, float fps = 8.0f);   //by frame name, e.g. "walk"; false if not found
+    void setRange(int first, int last, bool loop = true, float fps = 8.0f, bool pingPong = false);   //frames to play; restarts only if the range changed. pingPong: first..last..first
+    bool setSequence(const char* namePrefix, bool loop = true, float fps = 8.0f, bool pingPong = false);   //by frame name, e.g. "walk"; false if not found
+    void blendFrom(const _Anim3D& src, float seconds);  //ease from the last pose src drew into this animation over the given time
     void setFrame(int frame);           //hold one frame
     void resetAnim();                   //back to the first frame of the range
     bool isFinished() const;            //non-looping range has reached its last frame
@@ -88,6 +89,9 @@ private:
     bool  animLoop = true;
     float animFps = 8.0f;
     bool  animDone = false;
+    bool  animPingPong = false;
     float kfScale[3] = {1.0f / 45.0f, 1.0f / 45.0f, 1.0f / 45.0f};
     std::vector<float> kfPos, kfNrm;    //blended frame, sized once
+    std::vector<float> fromPos, fromNrm;    //pose to ease out of (blendFrom)
+    float blendTime = 0.0f, blendT = 0.0f;  //blendFrom length and progress in seconds
 };

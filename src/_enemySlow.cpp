@@ -91,6 +91,10 @@ void _enemySlow::drawEnms(float deltaT)
             }
         }
         else {
+            //pain is one frame (9): ease into it, hold, then ease back out
+            if (painTimer > 0 && !wasPain) { body.blendFrom(body, 0.08f); wasPain = true; }
+            else if (painTimer <= 0 && wasPain) { body.blendFrom(body, 0.12f); wasPain = false; }
+
             if (painTimer > 0) body.setFrame(9);	//pain
             else if (attacking) body.setSequence("attack", true, 6);	//frames 6-8
             else body.setSequence("walk", true, 6);	//frames 0-5
@@ -241,6 +245,7 @@ void _enemySlow::resetModel()
 	attacking = false;
 	attackTime = 0;
 	painTimer = 0;
+	wasPain = false;
 	if (use3D) {
 		body.setTexture(skin.tex);
 		body.setSequence("walk", true, 6);

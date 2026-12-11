@@ -3,7 +3,7 @@
 #include<_Anim3D.h>
 #include<_TexLdr.h>
 
-#define numberOfEnemyActions 5
+#define numberOfEnemyActions 6
 
 class _Enemy {
 public:
@@ -18,6 +18,10 @@ public:
 	void initModel(const char* mdl, const char* skin, const char* dieMdl, const char* dieSkin);
 	void setState(int s);	//change state and restart its animation
 	void kill();	//start the death animation
+	bool takeHit();	//lose 1 health: flinch, or die (returns true) at 0
+	bool inPain = false;	//flinching: stands still until the pain animation has played forward and back
+	int health = 2;
+	int maxHealth = 2;
 	bool use3D = false;	//true after initModel: draw the model instead of the sprite
 	bool dying = false;	//dead but still drawn (death animation, then the corpse)
 	float yaw = 0;	//degrees about Y, the model faces +X at 0
@@ -26,7 +30,7 @@ public:
 	_Anim3D Enms[numberOfEnemyActions];
 	_TexLdr myTex[numberOfEnemyActions];
 
-	enum enemyState {IDLE, RUNL, RUNR, ATTACK, DIE};
+	enum enemyState {IDLE, RUNL, RUNR, ATTACK, DIE, PAIN};
 
 	vec3 pos;	//enemy pos
 	vec3 siz;	//size of enemy

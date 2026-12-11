@@ -291,6 +291,8 @@ void _Scene::loadLevel(int n) {
         myEnms[i].active = (i < enmCount);
         if (i < enmCount) myEnms[i].pos = enmHome[i];
         myEnms[i].dying = false;    //no corpses carried into the next level
+        myEnms[i].inPain = false;
+        myEnms[i].health = myEnms[i].maxHealth;
         myEnms[i].setState(_Enemy::RUNL);
         myEnms[i].currentFrame = 1;
         myEnms[i].animTimer = 0;
@@ -395,19 +397,18 @@ void _Scene::updateGame() {
                     0.8f,
                     0.0f)) {
 
-                    // Enemy dies for the rest of the level
-                    myEnms[j].kill();    //death animation; still counts as dead (active = false)
-                    lastKill = myEnms[j].pos;
-
                     // Bullet disappears
                     myBlt[i].isLive = false;
                     myBlt[i].actionTrigger = myBlt[i].HIT;
 
-                    // Update score
-                    playDieSnd();   //one of three death sounds
+                    // First hit flinches, second kills (dead for the rest of the level)
+                    if (myEnms[j].takeHit()) {
+                        lastKill = myEnms[j].pos;
+                        playDieSnd();   //one of three death sounds
 
-                    score++;
-                    showScore();
+                        score++;
+                        showScore();
+                    }
 
                     break;
                 }

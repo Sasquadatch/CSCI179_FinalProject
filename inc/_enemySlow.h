@@ -28,6 +28,7 @@ class _enemySlow
 	int deathPart = 0;	//1 or 2 while dying
 	bool attacking = false;	//close to the player: attack frames
 	float attackTime = 0;	//seconds into the attack loop, picks the glowing skin
+	bool wasPain = false;	//pain pose showing last frame: blend in and out of it
 	float painTimer = 0;	//> 0: pain frame after a hit
 	float yaw = 0;	//degrees about Y, the model faces +X at 0
 	float mdlHeight = 3.0f;	//world units, about the old sprite

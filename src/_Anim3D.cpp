@@ -355,33 +355,42 @@ void _Anim3D::display(float deltaT) {
 
 // ---------------- Keyframe (.md2 / .md3) playback ----------------
 
-void _Anim3D::setRange(int first, int last, bool loop, float fps) {
+void _Anim3D::setRange(int first, int last, bool loop, float fps, bool pingPong) {
     if (!md2) return;
     int n = md2->numFrames();
     if (first > last) std::swap(first, last);
     first = (first < 0) ? 0 : (first > n - 1 ? n - 1 : first);
     last = (last < 0) ? 0 : (last > n - 1 ? n - 1 : last);
 
-    bool changed = (first != animFirst || last != animLast || loop != animLoop);
+    bool changed = (first != animFirst || last != animLast || loop != animLoop || pingPong != animPingPong);
     animFirst = first;
     animLast = last;
     animLoop = loop;
+    animPingPong = pingPong;
     animFps = (fps > 0.0f) ? fps : 8.0f;
     if (changed) resetAnim();   //calling this every frame with the same range is harmless
 }
 
-bool _Anim3D::setSequence(const char* namePrefix, bool loop, float fps) {
+bool _Anim3D::setSequence(const char* namePrefix, bool loop, float fps, bool pingPong) {
     int first, last;
     if (!md2 || !md2->findSequence(namePrefix, first, last)) {
         std::cout << "Animation \"" << namePrefix << "\" not found in " << (md2 ? md2->path : std::string("(no keyframe model)")) << std::endl;
         return false;
     }
-    setRange(first, last, loop, fps);
+    setRange(first, last, loop, fps, pingPong);
     return true;
 }
 
+void _Anim3D::blendFrom(const _Anim3D& src, float seconds) {
+    if (src.kfPos.empty() || seconds <= 0.0f) return;   //src hasn't drawn yet: nothing to ease out of
+    fromPos = src.kfPos;    //copy first: src can be this same instance
+    fromNrm = src.kfNrm;
+    blendTime = seconds;
+    blendT = 0.0f;
+}
+
 void _Anim3D::setFrame(int frame) {
-    setRange(frame, frame, false, animFps);
+    setRange(frame, frame, false, animFps, false);
 }
 
 void _Anim3D::resetAnim() {
@@ -430,7 +439,21 @@ void _Anim3D::displayKeyframe(float deltaT) {
     float t = currentAnimTime * animFps;
     int i, j;
     float blend;
-    if (animLoop) {
+    if (animPingPong) {     //first..last..first once, then hold the first frame
+        int len = 2 * (count - 1);  //steps in the round trip
+        if (t >= len) {
+            i = j = 0;
+            blend = 0.0f;
+            animDone = true;
+        }
+        else {
+            int k = (int)std::floor(t);
+            i = (k <= count - 1) ? k : len - k;
+            j = (k + 1 <= count - 1) ? k + 1 : len - (k + 1);
+            blend = t - std::floor(t);
+        }
+    }
+    else if (animLoop) {
         i = (int)std::floor(t) % count;
         j = (i + 1) % count;
         blend = t - std::floor(t);
@@ -462,6 +485,23 @@ void _Anim3D::displayKeyframe(float deltaT) {
         kfNrm[v] = x / len;
         kfNrm[v + 1] = y / len;
         kfNrm[v + 2] = z / len;
+    }
+
+    // --- Ease out of the pose given to blendFrom ---
+    if (blendT < blendTime && fromPos.size() == n && fromNrm.size() == n) {
+        float w = blendT / blendTime;   //0 = old pose, 1 = this animation
+        for (size_t k = 0; k < n; k++) kfPos[k] = fromPos[k] + (kfPos[k] - fromPos[k]) * w;
+        for (size_t v = 0; v < n; v += 3) {
+            float x = fromNrm[v] + (kfNrm[v] - fromNrm[v]) * w;
+            float y = fromNrm[v + 1] + (kfNrm[v + 1] - fromNrm[v + 1]) * w;
+            float z = fromNrm[v + 2] + (kfNrm[v + 2] - fromNrm[v + 2]) * w;
+            float len = std::sqrt(x * x + y * y + z * z);
+            if (len < 1e-8f) { x = 0; y = 1; z = 0; len = 1; }
+            kfNrm[v] = x / len;
+            kfNrm[v + 1] = y / len;
+            kfNrm[v + 2] = z / len;
+        }
+        blendT += deltaT;
     }
 
     // --- Draw from client-side arrays (no GL objects to lose when the context is recreated) ---

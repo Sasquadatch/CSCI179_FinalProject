@@ -36,6 +36,14 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
 
     yaw = atan2(-dz, dx) * 180.0f / PI;	//model faces +X: turn it toward the player
 
+    if (inPain) {	//flinch in place until the pain animation is back where it started
+        if (!Enms[PAIN].isFinished()) return;
+        inPain = false;
+        int next = (distance > stopDistance) ? (dx < 0 ? RUNL : RUNR) : (use3D ? ATTACK : IDLE);
+        Enms[next].blendFrom(Enms[PAIN], 0.08f);	//ease out of the pain pose
+        setState(next);
+    }
+
 
     if (distance > stopDistance) {
 
@@ -161,13 +169,16 @@ void _Enemy::initModel(const char* mdl, const char* skin, const char* dieMdl, co
     myTex[IDLE].loadTex(skin);
     Enms[IDLE].modelInit(mdl, myTex[IDLE].tex);
     for (int s = RUNL; s <= ATTACK; s++) Enms[s].modelInit(Enms[IDLE]);
+    Enms[PAIN].modelInit(Enms[IDLE]);
 
     //frame names from Monsters/Demon_Pinky/ANIMATIONS.txt
     Enms[IDLE].setSequence("idle", true, 4);	//frames 0-1
     Enms[RUNL].setSequence("run", true, 12);	//frames 2-11
     Enms[RUNR].setSequence("run", true, 12);
     Enms[ATTACK].setSequence("bite", true, 10);	//frames 14-18
+    Enms[PAIN].setSequence("pain", false, 8, true);	//frames 12-13-12: plays forward then back
     for (int s = IDLE; s <= ATTACK; s++) Enms[s].setHeight(1.0f);	//1 unit tall, siz scales it
+    Enms[PAIN].setHeight(1.0f);
 
     //death: its own file and skin, plays once and holds the last frame
     myTex[DIE].loadTex(dieSkin);
@@ -185,7 +196,25 @@ void _Enemy::setState(int s) {
     Enms[s].resetAnim();
 }
 
+bool _Enemy::takeHit() {
+    if (!active) return false;
+
+    health--;
+    if (health <= 0) {
+        kill();
+        return true;
+    }
+
+    if (!use3D) return false;	//sprites have no pain animation
+    Enms[PAIN].blendFrom(Enms[actionTrigger], 0.08f);	//ease into the pain pose (from itself when hit again mid-flinch)
+    inPain = true;
+    if (actionTrigger == PAIN) Enms[PAIN].resetAnim();	//hit again: restart the flinch
+    else setState(PAIN);
+    return false;
+}
+
 void _Enemy::kill() {
+    inPain = false;
     active = false;
     dying = true;
     setState(DIE);
