@@ -17,38 +17,8 @@ const char* dieSnd[numDieSnds] = {    //enemy death sounds, one is picked at ran
         for (int i = 0; i < numWpn; i++) myWpn[i] = new _Weapon();
         wpnPos.x = wpnPos.y = wpnPos.z = 0;
 
-        //pistol: Doom's is ~0.5 s per shot, one accurate bullet
-        _Weapon* p = myWpn[PISTOL];
-        p->name = "Pistol";
-        p->sound = "sound/pistol.wav";
-        p->fireFirst = 1; p->fireLast = 6;
-        p->fireDelay = 0.45f;
-        p->flashScale = 0.6f;
-        p->magSize = 12;
-        p->infiniteReserve = true;     //the pistol never runs dry, so the player is never stuck
-        p->reloadTime = 1.3f;          //16 frame reload at ~12 fps
-        p->reloadEndSound = "sound/pistol reload.wav";
-
-        //shotgun: Doom's fires 7 pellets spread about 5.6 degrees left/right, ~1 s per shot
-        _Weapon* g = myWpn[SHOTGUN];
-        g->name = "Shotgun";
-        g->sound = "sound/shotgun.wav";
-        g->fireFirst = 1; g->fireLast = 14;    //fire + pump
-        g->fireDelay = 0.9f;
-        g->pellets = 7;
-        g->spreadH = 5.6f;
-        g->spreadV = 1.5f;
-        g->magSize = 8;
-        g->startReserve = 24;          //comes with the gun when it is picked up
-        g->maxAmmo = 50;               //Doom's shell limit
-        g->perShell = true;            //one shell at a time, like most Doom shotgun reloads
-        g->loadFirst = 0; g->loadLast = 7;     //shotgunreload.md2: shell goes in at frames 6-7
-        g->exitFirst = 8; g->exitLast = 12;    //back to the ready pose
-        g->shellTime = 0.5f;
-        g->exitTime = 0.4f;
-        g->reloadDip = true;           //the reload's first frame doesn't match the idle pose
-        g->reloadSound = "sound/shotgun reload.wav";     //each shell
-        g->reloadEndSound = "sound/shotgun cock.wav";
+        myWpn[PISTOL]->setupPistol();      //stats and model files live in _Weapon
+        myWpn[SHOTGUN]->setupShotgun();
     }
     _Scene::~_Scene(){  //destructor
         delete myKbMs;
@@ -125,12 +95,7 @@ GLint _Scene::initGL() {
     //objMdls[1]->modelInit("mdl/sphere.obj", "img/elmo.png");
     //objMdls[2]->modelInit("mdl/pyramid.obj", "img/elmo.png");
     keyMdl->modelInit("mdl/Keycard_FBX/keycard.fbx", "mdl/Keycard_FBX/Key1.png");
-    myWpn[PISTOL]->initWeapon("mdl/Pistol/hud_pistol.md2", "mdl/Pistol/pistol.png",
-                              "mdl/Shotgun/hud_shotgun_MF.md2", "mdl/Pistol/GENERICMF.png");
-    myWpn[SHOTGUN]->initWeapon("mdl/Shotgun/hud_shotgun.md2", "mdl/Shotgun/hud_shotgun1.png",
-                               "mdl/Shotgun/hud_shotgun_MF.md2", "mdl/Shotgun/SHOTGUNMF.png");
-    myWpn[PISTOL]->initReload("mdl/Pistol/pistolreload.md2", "mdl/Pistol/pistol.png");    //unused by the mod itself
-    myWpn[SHOTGUN]->initReload("mdl/Shotgun/shotgunreload.md2", "mdl/Shotgun/hud_shotgun1.png");
+    for (int i = 0; i < numWpn; i++) myWpn[i]->loadModels();
     wpnPickTex.loadTex("mdl/Shotgun/Gshotgun.png");
     wpnPickMdl.modelInit("mdl/Shotgun/Gshotgun.md2", wpnPickTex.tex);
     ammoTex.loadTex("mdl/Ammo/Shellbox.png");
@@ -302,7 +267,7 @@ void _Scene::loadLevel(int n) {
     for (int i = 0; i < numEnemySlow; i++) {    //slow enemies without a spawn cell stay off
         myEnmsSlow[i].active = (i < slowCount);
         if (i < slowCount) myEnmsSlow[i].pos = slowHome[i];
-        myEnmsSlow[i].health = 3;
+        myEnmsSlow[i].health = myEnmsSlow[i].maxHealth;
         myEnmsSlow[i].respawnTimer = 0;
         myEnmsSlow[i].currentFrame = 0;
         myEnmsSlow[i].resetModel();    //alive again: no corpse, walking
@@ -328,8 +293,7 @@ void _Scene::newGame() {
 
     hasWpn[PISTOL] = true;     //start with the pistol only
     hasWpn[SHOTGUN] = false;
-    myWpn[SHOTGUN]->mag = 0;   //no shells until the shotgun or a box is picked up
-    myWpn[SHOTGUN]->reserve = 0;
+    myWpn[SHOTGUN]->clearAmmo();   //no shells until the shotgun or a box is picked up
     curWpn = PISTOL;
 
     loadLevel(0);   //also reloads the pistol, resets fire delay, bullets and places the pickups
@@ -401,8 +365,8 @@ void _Scene::updateGame() {
                     myBlt[i].isLive = false;
                     myBlt[i].actionTrigger = myBlt[i].HIT;
 
-                    // First hit flinches, second kills (dead for the rest of the level)
-                    if (myEnms[j].takeHit()) {
+                    // Flinches until its health runs out, then dead (dead for the rest of the level)
+                    if (myEnms[j].takeHit(myBlt[i].damage)) {
                         lastKill = myEnms[j].pos;
                         playDieSnd();   //one of three death sounds
 
@@ -427,8 +391,8 @@ void _Scene::updateGame() {
 
                 if (dx * dx + dz * dz < r * r && h >= 0 && h <= myEnmsSlow[j].hitH) {
 
-                    // Remove one health point
-                    myEnmsSlow[j].takeHit();
+                    // Remove the bullet's damage
+                    myEnmsSlow[j].takeHit(myBlt[i].damage);
 
                     // Bullet disappears
                     myBlt[i].isLive = false;
@@ -534,10 +498,7 @@ void _Scene::updateGame() {
 
     _Weapon* w = myWpn[curWpn];
     if (w->updateWeapon(_Scene::deltaT)) showScore();     //reload, auto reload on an empty magazine
-    if (w->sndOut) {   //reload sound the weapon asked for
-        mySnd->playSnd(w->sndOut);
-        w->sndOut = nullptr;
-    }
+    if (const char* s = w->takeSound()) mySnd->playSnd(s);    //reload sound the weapon asked for
 
     myPly->pos.x = myCam->eye.x;    //the camera is the player
     myPly->pos.y = groundY;
@@ -592,54 +553,9 @@ void _Scene::shoot() {
     }
     if (myPly->fireTimer > 0 || !w->canFire()) return;    //empty magazine reloads by itself (updateGame)
 
-    vec3 aim;    //direction the player is facing
-    aim.x = (myCam->des.x - myCam->eye.x) / myCam->distance;
-    aim.y = (myCam->des.y - myCam->eye.y) / myCam->distance;
-    aim.z = (myCam->des.z - myCam->eye.z) / myCam->distance;
+    if (w->shoot(myCam, myBlt, numBlt) == 0) return;    //every bullet still in the air
 
-    vec3 src;    //a little in front of and below the eye
-    src.x = myCam->eye.x + aim.x * 0.5;
-    src.y = myCam->eye.y + aim.y * 0.5 - 0.25;
-    src.z = myCam->eye.z + aim.z * 0.5;
-
-    //where the gun's muzzle is on screen, as a world point just past the near plane: the tracers start there
-    float me[3];
-    w->muzzleEye(me);
-    float k = (me[2] < -0.001f) ? 0.6f / -me[2] : 0.0f;    //same pixel on screen, 0.6 in front of the eye
-    float rx = -aim.z, rz = aim.x;    //camera right = aim x (0, 1, 0), level
-    float rl = sqrt(rx * rx + rz * rz);
-    if (rl > 0.0001f) { rx /= rl; rz /= rl; }
-    float ux = -rz * aim.y, uy = rz * aim.x - rx * aim.z, uz = rx * aim.y;    //camera up = right x aim
-    vec3 muz;
-    muz.x = myCam->eye.x + (rx * me[0] + ux * me[1] - aim.x * me[2]) * k;
-    muz.y = myCam->eye.y + (uy * me[1] - aim.y * me[2]) * k;
-    muz.z = myCam->eye.z + (rz * me[0] + uz * me[1] - aim.z * me[2]) * k;
-
-    int fired = 0;
-    for (int i = 0; i < numBlt && fired < w->pellets; i++) {
-        if (myBlt[i].isLive) continue;
-
-        //each pellet gets its own random turn left/right and up/down (same formula as _Camera::rotateXY)
-        vec3 dir = aim;
-        if (w->spreadH > 0 || w->spreadV > 0) {
-            float yaw = (myCam->rot.x + w->spreadH * (2.0f * rand() / RAND_MAX - 1.0f)) * PI / 180.0;
-            float pitch = (myCam->rot.y + w->spreadV * (2.0f * rand() / RAND_MAX - 1.0f)) * PI / 180.0;
-            dir.x = cos(pitch) * sin(yaw);
-            dir.y = sin(pitch);
-            dir.z = -cos(pitch) * cos(yaw);
-        }
-
-        myBlt[i].fire(src, dir);
-        myBlt[i].visOff.x = muz.x - src.x;    //tracer drawn from the muzzle, hits still from src
-        myBlt[i].visOff.y = muz.y - src.y;
-        myBlt[i].visOff.z = muz.z - src.z;
-        fired++;
-    }
-    if (fired == 0) return;    //every bullet still in the air
-
-    w->mag--;     //one round per shot, not per pellet
     myPly->fireTimer = w->fireDelay;   //Doom style: one shot per fire animation
-    w->fire();
     mySnd->playSnd(w->sound);
     showScore();
 }
@@ -647,10 +563,7 @@ void _Scene::shoot() {
 void _Scene::reloadWpn() {
     _Weapon* w = myWpn[curWpn];
     if (!w->startReload()) return;     //full, already reloading, mid shot or no reserve
-    if (w->sndOut) {
-        mySnd->playSnd(w->sndOut);
-        w->sndOut = nullptr;
-    }
+    if (const char* s = w->takeSound()) mySnd->playSnd(s);
     showScore();
 }
 
@@ -675,8 +588,7 @@ void _Scene::updateWpnPickup() {
     if (dx * dx + dz * dz < keyGrab * keyGrab) {
         wpnSpawned = false;
         hasWpn[SHOTGUN] = true;
-        myWpn[SHOTGUN]->mag = myWpn[SHOTGUN]->magSize;    //comes loaded, plus a few boxes worth (keeps shells from earlier boxes)
-        myWpn[SHOTGUN]->addAmmo(myWpn[SHOTGUN]->startReserve);
+        myWpn[SHOTGUN]->giveLoaded();    //comes loaded, plus a few boxes worth (keeps shells from earlier boxes)
         switchWpn(SHOTGUN);    //Doom switches to a new weapon right away
         mySnd->playSnd("sound/shotgun cock.wav");
         showScore();
@@ -918,10 +830,7 @@ void _Scene::centerCursor(HWND hWnd) {
 void _Scene::showScore() {
     if (!hWndCopy) return;
     string title = "Doom and Gloom | Level " + to_string(myLvl->lvlNum + 1) +
-                   " | " + myWpn[curWpn]->name +
-                   " " + to_string(myWpn[curWpn]->mag) + " / " +
-                   (myWpn[curWpn]->infiniteReserve ? string("inf") : to_string(myWpn[curWpn]->reserve)) +
-                   (myWpn[curWpn]->reloading ? " (reloading)" : "") +
+                   " | " + myWpn[curWpn]->hudText() +
                    " | Kills " + to_string(score);
     if (hasKey) title += " | Keycard: go to the exit";
     else if (keySpawned) title += " | Keycard dropped";

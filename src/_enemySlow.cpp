@@ -185,12 +185,12 @@ void _enemySlow::drawEnms(float deltaT)
     glPopAttrib();
 }
 
-void _enemySlow::takeHit()
+void _enemySlow::takeHit(int dmg)
 {
 	if (!active)
 		return;
 
-	health--;
+	health -= dmg;
 
 	if (health <= 0) {
 		active = false;

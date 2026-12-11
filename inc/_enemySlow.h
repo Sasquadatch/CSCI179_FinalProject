@@ -14,7 +14,7 @@ class _enemySlow
 	void update(float, vec3&, vec3&, float);	//timer, pos, player pos
 	void drawEnms(float);	//timer
 
-	void takeHit();
+	void takeHit(int dmg);	//lose dmg health, die at 0
 
 	//3D model (Mancubus)
 	void initModel(const char* dir);	//folder with the Mancubus files, e.g. "mdl/Mancubus/"
@@ -59,8 +59,8 @@ class _enemySlow
 	float moveSpeed = 1.5f;
 
 	// Health
-	int health = 3;
-	int maxHealth = 3;
+	int health = 30;	//3 pistol bullets
+	int maxHealth = 30;
 
 	// Enemy respawn
 	float respawnTimer = 0.0f;

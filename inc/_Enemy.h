@@ -18,10 +18,10 @@ public:
 	void initModel(const char* mdl, const char* skin, const char* dieMdl, const char* dieSkin);
 	void setState(int s);	//change state and restart its animation
 	void kill();	//start the death animation
-	bool takeHit();	//lose 1 health: flinch, or die (returns true) at 0
+	bool takeHit(int dmg);	//lose dmg health: flinch, or die (returns true) at 0
 	bool inPain = false;	//flinching: stands still until the pain animation has played forward and back
-	int health = 2;
-	int maxHealth = 2;
+	int health = 20;	//2 pistol bullets
+	int maxHealth = 20;
 	bool use3D = false;	//true after initModel: draw the model instead of the sprite
 	bool dying = false;	//dead but still drawn (death animation, then the corpse)
 	float yaw = 0;	//degrees about Y, the model faces +X at 0

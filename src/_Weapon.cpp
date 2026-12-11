@@ -11,6 +11,143 @@ _Weapon::~_Weapon()
 {
 }
 
+void _Weapon::setupPistol()
+{
+	//Doom's is ~0.5 s per shot, one accurate bullet
+	name = "Pistol";
+	sound = "sound/pistol.wav";
+	fireFirst = 1; fireLast = 6;
+	fireDelay = 0.225f;	//twice Doom's rate
+	flashScale = 0.6f;
+	magSize = 12;
+	infiniteReserve = true;	//the pistol never runs dry, so the player is never stuck
+	reloadTime = 1.3f;	//16 frame reload at ~12 fps
+	reloadEndSound = "sound/pistol reload.wav";
+
+	gunMdl = "mdl/Pistol/hud_pistol.md2";
+	gunSkin = "mdl/Pistol/pistol.png";
+	flashMdl = "mdl/Shotgun/hud_shotgun_MF.md2";
+	flashSkin = "mdl/Pistol/GENERICMF.png";
+	reloadMdlPath = "mdl/Pistol/pistolreload.md2";	//unused by the mod itself
+	reloadSkin = "mdl/Pistol/pistol.png";
+}
+
+void _Weapon::setupShotgun()
+{
+	//Doom's fires 7 pellets spread about 5.6 degrees left/right, ~1 s per shot
+	name = "Shotgun";
+	sound = "sound/shotgun.wav";
+	fireFirst = 1; fireLast = 14;	//fire + pump
+	fireDelay = 0.9f;
+	pellets = 7;
+	damage = 5;	//half a pistol bullet per pellet
+	spreadH = 5.6f;
+	spreadV = 1.5f;
+	magSize = 8;
+	startReserve = 24;	//comes with the gun when it is picked up
+	maxAmmo = 50;	//Doom's shell limit
+	perShell = true;	//one shell at a time, like most Doom shotgun reloads
+	loadFirst = 0; loadLast = 7;	//shotgunreload.md2: shell goes in at frames 6-7
+	exitFirst = 8; exitLast = 12;	//back to the ready pose
+	shellTime = 0.5f;
+	exitTime = 0.4f;
+	reloadDip = true;	//the reload's first frame doesn't match the idle pose
+	reloadSound = "sound/shotgun reload.wav";	//each shell
+	reloadEndSound = "sound/shotgun cock.wav";
+
+	gunMdl = "mdl/Shotgun/hud_shotgun.md2";
+	gunSkin = "mdl/Shotgun/hud_shotgun1.png";
+	flashMdl = "mdl/Shotgun/hud_shotgun_MF.md2";
+	flashSkin = "mdl/Shotgun/SHOTGUNMF.png";
+	reloadMdlPath = "mdl/Shotgun/shotgunreload.md2";
+	reloadSkin = "mdl/Shotgun/hud_shotgun1.png";
+}
+
+void _Weapon::loadModels()
+{
+	if (gunMdl) initWeapon(gunMdl, gunSkin, flashMdl, flashSkin);
+	if (reloadMdlPath) initReload(reloadMdlPath, reloadSkin);
+}
+
+int _Weapon::shoot(_Camera* cam, _Bullets* blts, int count)
+{
+	vec3 aim;	//direction the player is facing
+	aim.x = (cam->des.x - cam->eye.x) / cam->distance;
+	aim.y = (cam->des.y - cam->eye.y) / cam->distance;
+	aim.z = (cam->des.z - cam->eye.z) / cam->distance;
+
+	vec3 src;	//a little in front of and below the eye
+	src.x = cam->eye.x + aim.x * 0.5;
+	src.y = cam->eye.y + aim.y * 0.5 - 0.25;
+	src.z = cam->eye.z + aim.z * 0.5;
+
+	//where the gun's muzzle is on screen, as a world point just past the near plane: the tracers start there
+	float me[3];
+	muzzleEye(me);
+	float k = (me[2] < -0.001f) ? 0.6f / -me[2] : 0.0f;	//same pixel on screen, 0.6 in front of the eye
+	float rx = -aim.z, rz = aim.x;	//camera right = aim x (0, 1, 0), level
+	float rl = sqrt(rx * rx + rz * rz);
+	if (rl > 0.0001f) { rx /= rl; rz /= rl; }
+	float ux = -rz * aim.y, uy = rz * aim.x - rx * aim.z, uz = rx * aim.y;	//camera up = right x aim
+	vec3 muz;
+	muz.x = cam->eye.x + (rx * me[0] + ux * me[1] - aim.x * me[2]) * k;
+	muz.y = cam->eye.y + (uy * me[1] - aim.y * me[2]) * k;
+	muz.z = cam->eye.z + (rz * me[0] + uz * me[1] - aim.z * me[2]) * k;
+
+	int fired = 0;
+	for (int i = 0; i < count && fired < pellets; i++) {
+		if (blts[i].isLive) continue;
+
+		//each pellet gets its own random turn left/right and up/down (same formula as _Camera::rotateXY)
+		vec3 dir = aim;
+		if (spreadH > 0 || spreadV > 0) {
+			float yaw = (cam->rot.x + spreadH * (2.0f * rand() / RAND_MAX - 1.0f)) * PI / 180.0;
+			float pitch = (cam->rot.y + spreadV * (2.0f * rand() / RAND_MAX - 1.0f)) * PI / 180.0;
+			dir.x = cos(pitch) * sin(yaw);
+			dir.y = sin(pitch);
+			dir.z = -cos(pitch) * cos(yaw);
+		}
+
+		blts[i].fire(src, dir);
+		blts[i].damage = damage;
+		blts[i].visOff.x = muz.x - src.x;	//tracer drawn from the muzzle, hits still from src
+		blts[i].visOff.y = muz.y - src.y;
+		blts[i].visOff.z = muz.z - src.z;
+		fired++;
+	}
+	if (fired == 0) return 0;	//every bullet still in the air
+
+	mag--;	//one round per shot, not per pellet
+	fire();
+	return fired;
+}
+
+const char* _Weapon::takeSound()
+{
+	const char* s = sndOut;
+	sndOut = nullptr;
+	return s;
+}
+
+void _Weapon::giveLoaded()
+{
+	mag = magSize;	//comes loaded, plus a few boxes worth (keeps shells from earlier boxes)
+	addAmmo(startReserve);
+}
+
+void _Weapon::clearAmmo()
+{
+	mag = 0;
+	reserve = 0;
+}
+
+std::string _Weapon::hudText()
+{
+	return std::string(name) + " " + std::to_string(mag) + " / " +
+		(infiniteReserve ? std::string("inf") : std::to_string(reserve)) +
+		(reloading ? " (reloading)" : "");
+}
+
 void _Weapon::initWeapon(const char* gunMdl, const char* gunSkin, const char* flashMdl, const char* flashSkin)
 {
 	gunTex.loadTex(gunSkin);

@@ -12,6 +12,7 @@ public:
 	float maxLife = 1.0;	//range = speed * maxLife = 100 units, raise for bigger maps
 	float speed = 100.0;	//units per second, _Scene substeps the move so it can't skip walls
 	float radius = 0.2;
+	int damage = 10;	//health taken from an enemy on a hit (set by the weapon that fired it)
 	float tail = 3.0;	//tracer length
 
 	vec3 pos;

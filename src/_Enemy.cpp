@@ -196,10 +196,10 @@ void _Enemy::setState(int s) {
     Enms[s].resetAnim();
 }
 
-bool _Enemy::takeHit() {
+bool _Enemy::takeHit(int dmg) {
     if (!active) return false;
 
-    health--;
+    health -= dmg;
     if (health <= 0) {
         kill();
         return true;

@@ -3,6 +3,8 @@
 #include<_Anim3D.h>
 #include<_TexLdr.h>
 #include<_Camera.h>
+#include<_Bullets.h>
+#include<string>
 
 //One first person weapon (Doom style): an MD2 view model drawn fixed to the camera, on top of the world,
 //plus how it fires (delay, pellets, spread, sound). _Scene keeps one _Weapon per weapon type.
@@ -13,8 +15,16 @@ public:
 	_Weapon();
 	~_Weapon();
 
+	void setupPistol();	//stats and model paths of each weapon, call before loadModels
+	void setupShotgun();
+	void loadModels();	//initWeapon and initReload with the paths set by the setup
 	void initWeapon(const char* gunMdl, const char* gunSkin, const char* flashMdl, const char* flashSkin);
 	void initReload(const char* mdl, const char* skin);	//optional reload animation (same placement as the gun)
+	int shoot(_Camera* cam, _Bullets* blts, int count);	//fire pellets into free bullets, uses a round, returns how many went out
+	const char* takeSound();	//sound the weapon asked for (or nullptr), cleared once taken
+	void giveLoaded();	//picked up: full magazine plus startReserve
+	void clearAmmo();	//no rounds at all (new game)
+	std::string hudText();	//"name mag / reserve" for the window title
 	void fire();	//start the fire animation and the muzzle flash
 	void reset();	//back to idle (new level), cancels a reload
 	void raise();	//switched to: comes up from below the screen
@@ -34,6 +44,14 @@ public:
 	_TexLdr gunTex, flashTex, reloadTex;
 	bool hasReloadMdl = false;	//no reload model: the gun just dips down and back up
 
+	//model files, set by the setup functions
+	const char* gunMdl = nullptr;
+	const char* gunSkin = nullptr;
+	const char* flashMdl = nullptr;
+	const char* flashSkin = nullptr;
+	const char* reloadMdlPath = nullptr;	//nullptr: no reload model
+	const char* reloadSkin = nullptr;
+
 	//firing, set per weapon before initWeapon
 	const char* name = "Weapon";
 	const char* sound = "sound/shotgun.wav";
@@ -41,6 +59,7 @@ public:
 	int fireFirst = 1, fireLast = 14;	//frames played once per shot
 	float fireDelay = 0.9f;	//seconds per shot, the fire animation is stretched to fit
 	int pellets = 1;	//bullets per shot
+	int damage = 10;	//per bullet (per pellet for the shotgun); demon has 20 health, brute 30
 	float spreadH = 0, spreadV = 0;	//random spread of each bullet, degrees left/right and up/down
 
 	//ammo: one round per shot (not per pellet), magazine refilled from the reserve by reloading
