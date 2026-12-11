@@ -262,6 +262,7 @@ void _Scene::loadLevel(int n) {
         myEnms[i].currentFrame = 1;
         myEnms[i].animTimer = 0;
         myEnms[i].respawnTimer = 0.0f;
+        myEnms[i].resetSounds();
     }
 
     for (int i = 0; i < numEnemySlow; i++) {    //slow enemies without a spawn cell stay off
@@ -271,6 +272,7 @@ void _Scene::loadLevel(int n) {
         myEnmsSlow[i].respawnTimer = 0;
         myEnmsSlow[i].currentFrame = 0;
         myEnmsSlow[i].resetModel();    //alive again: no corpse, walking
+        myEnmsSlow[i].resetSounds();
     }
 
     myCam->rot.x = 135;    //face into the first room
@@ -418,6 +420,8 @@ void _Scene::updateGame() {
     if (enemySpeed > 10.0f)
         enemySpeed = 10.0f;
 
+    if (idleSndWait > 0) idleSndWait -= deltaT;
+
     // Move enemies (a dead enemy stays dead: each level has a fixed set)
     for (int i = 0; i < enmCount; i++) {   //only enemies the level placed
 
@@ -426,6 +430,8 @@ void _Scene::updateGame() {
             float ox = myEnms[i].pos.x;
             float oz = myEnms[i].pos.z;
             myEnms[i].update(deltaT, myCam->eye, myCam->des, enemySpeed);
+            bool idle;
+            if (const char* snd = myEnms[i].takeSound(idle)) playEnemySnd(snd, idle, myEnms[i].pos);
             float nx = myEnms[i].pos.x;
             float nz = myEnms[i].pos.z;
 
@@ -460,6 +466,8 @@ void _Scene::updateGame() {
             float ox = myEnmsSlow[i].pos.x;
             float oz = myEnmsSlow[i].pos.z;
             myEnmsSlow[i].update(deltaT, myCam->eye, myCam->des, bulkySpeed);
+            bool idle;
+            if (const char* snd = myEnmsSlow[i].takeSound(idle)) playEnemySnd(snd, idle, myEnmsSlow[i].pos);
             float nx = myEnmsSlow[i].pos.x;
             float nz = myEnmsSlow[i].pos.z;
             float wr = myEnmsSlow[i].wallRad;
@@ -814,6 +822,22 @@ void _Scene::playDieSnd() {
     if (n == lastDieSnd) n = (n + 1 + rand() % (numDieSnds - 1)) % numDieSnds;   //never the same one twice in a row
     lastDieSnd = n;
     mySnd->playSnd(dieSnd[n]);
+}
+
+void _Scene::playEnemySnd(const char* file, bool idle, vec3& pos) {
+    float dx = myCam->eye.x - pos.x;
+    float dz = myCam->eye.z - pos.z;
+    float dist = sqrt(dx * dx + dz * dz);
+    if (dist > enemySndRange) return;   //too far away to hear
+
+    if (idle) {     //growls take turns, attack sounds always play
+        if (idleSndWait > 0) return;
+        idleSndWait = idleSndGap;
+    }
+
+    float vol = 1.0f - dist / enemySndRange;
+    if (vol < 0.15f) vol = 0.15f;
+    mySnd->playSnd(file, vol);
 }
 
 void _Scene::centerCursor(HWND hWnd) {

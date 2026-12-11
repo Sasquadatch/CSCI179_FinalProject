@@ -33,6 +33,17 @@ class _enemySlow
 	float yaw = 0;	//degrees about Y, the model faces +X at 0
 	float mdlHeight = 3.0f;	//world units, about the old sprite
 
+	//sounds: the enemy asks, _Scene plays them (volume by distance)
+	const char* takeSound(bool& idle);	//sound asked for (or nullptr), cleared once taken; idle = true for a groan
+	void resetSounds();	//new level: fresh random idle timer, no attack in progress
+	void updateSounds(float, bool);	//timer, attacking: count down and ask for groans / roars
+	const char* sndOut = nullptr;
+	bool sndIdle = false;
+	float idleSndTimer = 0;	//counts down to the next groan while it isn't attacking
+	float attackSndTimer = 0;	//counts down to the next roar while it keeps attacking
+	bool wasAttacking = false;	//attacking last update: a new attack starts with a roar
+	int lastIdleSnd = -1, lastAtkSnd = -1;	//last picks, so the same one doesn't repeat twice in a row
+
 	_TexLdr myTex[2];
 
 	enum enemyState { IDLE, RUNL, RUNR,};

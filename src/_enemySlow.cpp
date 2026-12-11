@@ -1,4 +1,16 @@
 #include "_enemySlow.h"
+#include "_Sounds.h"
+
+#define numMancIdle 4
+#define numMancAtk 4
+static const char* mancIdle[numMancIdle] = {
+    "sound/mancubus idle 1.ogg", "sound/mancubus idle 2.ogg", "sound/mancubus idle 3.ogg", "sound/mancubus idle 4.ogg"
+};
+static const char* mancAtk[numMancAtk] = {	//the mod has no Mancubus attack sound: its sight roar stands in
+    "sound/mancubus attack 1.ogg", "sound/mancubus attack 2.ogg", "sound/mancubus attack 3.ogg", "sound/mancubus attack 4.ogg"
+};
+static const float idleMin = 5.0f, idleMax = 12.0f;	//seconds between groans
+static const float roarGap = 1.5f;	//seconds between roars while it keeps attacking
 
 _enemySlow::_enemySlow()
 {
@@ -63,6 +75,45 @@ void _enemySlow::update(float deltaT, vec3& playerPos, vec3& lookAt, float bulky
 		animTimer = 0;
 	}
 
+	updateSounds(deltaT, attacking);
+}
+
+void _enemySlow::updateSounds(float deltaT, bool attack)
+{
+	if (attack) {
+		attackSndTimer -= deltaT;
+		if (!wasAttacking || attackSndTimer <= 0) {	//attack starts, or keeps going
+			sndOut = pickSnd(mancAtk, numMancAtk, lastAtkSnd);
+			sndIdle = false;
+			attackSndTimer = roarGap;
+			idleSndTimer = randSec(idleMin, idleMax);	//no groan right after a roar
+		}
+	}
+	else if (painTimer <= 0) {	//no groaning while it flinches
+		idleSndTimer -= deltaT;
+		if (idleSndTimer <= 0) {
+			sndOut = pickSnd(mancIdle, numMancIdle, lastIdleSnd);
+			sndIdle = true;
+			idleSndTimer = randSec(idleMin, idleMax);
+		}
+	}
+	wasAttacking = attack;
+}
+
+const char* _enemySlow::takeSound(bool& idle)
+{
+	const char* s = sndOut;
+	idle = sndIdle;
+	sndOut = nullptr;
+	return s;
+}
+
+void _enemySlow::resetSounds()
+{
+	sndOut = nullptr;
+	wasAttacking = false;
+	attackSndTimer = 0;
+	idleSndTimer = randSec(idleMin, idleMax);	//spread out: a level doesn't start with every enemy groaning
 }
 
 void _enemySlow::drawEnms(float deltaT)

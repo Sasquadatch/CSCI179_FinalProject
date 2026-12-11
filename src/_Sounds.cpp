@@ -24,6 +24,14 @@ void _Sounds::playSnd(const char* filename) {
 
 }
 
+void _Sounds::playSnd(const char* filename, float volume) {
+	ISound* s = engine->play2D(filename, false, true, true);	//start paused so the volume is set first
+	if (!s) return;
+	s->setVolume(volume);
+	s->setIsPaused(false);
+	s->drop();
+}
+
 ISound* _Sounds::playSndTracked(const char* filename) {
 	return engine->play2D(filename, false, false, true);
 }

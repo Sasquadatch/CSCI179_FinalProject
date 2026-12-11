@@ -26,6 +26,17 @@ public:
 	bool dying = false;	//dead but still drawn (death animation, then the corpse)
 	float yaw = 0;	//degrees about Y, the model faces +X at 0
 
+	//sounds: the enemy asks, _Scene plays them (volume by distance)
+	const char* takeSound(bool& idle);	//sound asked for (or nullptr), cleared once taken; idle = true for a growl
+	void resetSounds();	//new level: fresh random idle timer, no attack in progress
+	void updateSounds(float, bool);	//timer, close enough to bite: count down and ask for growls / bite sounds
+	const char* sndOut = nullptr;
+	bool sndIdle = false;
+	float idleSndTimer = 0;	//counts down to the next growl while it isn't biting
+	float attackSndTimer = 0;	//counts down to the next bite sound while it keeps biting
+	bool wasAttacking = false;	//biting last update: a new bite starts with a sound
+	int lastIdleSnd = -1, lastAtkSnd = -1;	//last picks, so the same one doesn't repeat twice in a row
+
 
 	_Anim3D Enms[numberOfEnemyActions];
 	_TexLdr myTex[numberOfEnemyActions];

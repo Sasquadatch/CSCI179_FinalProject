@@ -72,6 +72,9 @@ class _Scene
 		float dropRange = 40.0f;	//area the objects fall into
 		int score = 0;
 		int lastDieSnd = -1;	//last death sound played, so the same one doesn't repeat twice in a row
+		float enemySndRange = 25.0f;	//enemies farther away than this make no sound
+		float idleSndGap = 0.6f;	//shortest time between two growls from any enemies, keeps crowds from becoming noise
+		float idleSndWait = 0;	//> 0: too soon for another growl
 		bool musicOn = false;	//initGL runs again after the F1 toggle
 		//keycard: drops where the last enemy dies, picking it up unlocks the exit button
 		bool keySpawned = false;	//on the floor, waiting to be picked up
@@ -137,6 +140,7 @@ class _Scene
 		void separateBodies();	//enemies out of each other and out of the player
 		void pushPlayerOut();	//player out of the enemies
 		void playDieSnd();	//random enemy death sound
+		void playEnemySnd(const char*, bool, vec3&);	//file, idle growl, enemy pos: quieter with distance
 		void centerCursor(HWND);	//keep the mouse in the middle for mouse look
 		void showScore();	//score on the window title
 

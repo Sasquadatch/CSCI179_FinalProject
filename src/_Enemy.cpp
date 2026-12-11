@@ -1,4 +1,16 @@
 #include "_Enemy.h"
+#include "_Sounds.h"
+
+#define numDemonIdle 4
+#define numDemonAtk 4
+static const char* demonIdle[numDemonIdle] = {
+    "sound/demon idle 1.ogg", "sound/demon idle 2.ogg", "sound/demon idle 3.ogg", "sound/demon idle 4.ogg"
+};
+static const char* demonAtk[numDemonAtk] = {
+    "sound/demon attack 1.ogg", "sound/demon attack 2.ogg", "sound/demon attack 3.ogg", "sound/demon attack 4.ogg"
+};
+static const float idleMin = 4.0f, idleMax = 10.0f;	//seconds between growls
+static const float biteGap = 1.2f;	//seconds between bite sounds while it keeps biting
 
 _Enemy::_Enemy() {
 	pos.x = 0;
@@ -73,6 +85,43 @@ void _Enemy::update(float deltaT, vec3& playerPos, vec3& lookAt, float enemySpee
         currentFrame = 0;
         animTimer = 0;
     }
+
+    updateSounds(deltaT, distance <= stopDistance);
+}
+
+void _Enemy::updateSounds(float deltaT, bool attacking) {
+    if (attacking) {
+        attackSndTimer -= deltaT;
+        if (!wasAttacking || attackSndTimer <= 0) {	//bite starts, or keeps going
+            sndOut = pickSnd(demonAtk, numDemonAtk, lastAtkSnd);
+            sndIdle = false;
+            attackSndTimer = biteGap;
+            idleSndTimer = randSec(idleMin, idleMax);	//no growl right after a bite
+        }
+    }
+    else {
+        idleSndTimer -= deltaT;
+        if (idleSndTimer <= 0) {
+            sndOut = pickSnd(demonIdle, numDemonIdle, lastIdleSnd);
+            sndIdle = true;
+            idleSndTimer = randSec(idleMin, idleMax);
+        }
+    }
+    wasAttacking = attacking;
+}
+
+const char* _Enemy::takeSound(bool& idle) {
+    const char* s = sndOut;
+    idle = sndIdle;
+    sndOut = nullptr;
+    return s;
+}
+
+void _Enemy::resetSounds() {
+    sndOut = nullptr;
+    wasAttacking = false;
+    attackSndTimer = 0;
+    idleSndTimer = randSec(idleMin, idleMax);	//spread out: a level doesn't start with every enemy growling
 }
 
 void _Enemy::drawEnms(float deltaT) {
