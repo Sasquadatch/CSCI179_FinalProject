@@ -24,6 +24,7 @@
 #define numBlt 40	//room for a few shotgun blasts in the air (7 pellets each)
 #define numWpn 2	//pistol, shotgun
 #define numAmmoPck 10	//most 'a' cells (shell boxes) in one level (level 6 has 8)
+#define numHealthPck 12	//most 'h' + 'm' cells (stimpacks + medikits) in one level (level 6 has 9)
 #define numDieSnds 3	//enemy death sounds to pick from
 #define numMancDieSnds 3	//Mancubus death sounds to pick from
 #define numEnms 24	//most 'g'/'s' cells in one level (level 6 has 21)
@@ -101,6 +102,18 @@ class _Scene
 		int ammoCount = 0;	//boxes placed by the current level
 		int shellsPerBox = 20;	//Doom's box of shells
 		float ammoScale = 0.05f;	//Doom units -> world (the player's eyes are 41 Doom units up, 2 here)
+		//health on 'h' cells (stimpack, common) and 'm' cells (medikit, rare)
+		_Anim3D stimMdl, kitMdl;
+		_TexLdr stimTex, kitTex;
+		vec3 hpPos[numHealthPck];	//floor point of each pickup in the current level
+		bool hpLive[numHealthPck];	//still on the floor
+		bool hpKit[numHealthPck];	//true = medikit, false = stimpack
+		int hpCount = 0;	//health pickups placed by the current level
+		int stimHeal = 15;	//health from a stimpack
+		int kitHeal = 60;	//health from a medikit
+		int maxPlyHealth = 100;	//pickups never heal past this
+		float stimScale = 2.5f * 0.05f;	//the mod's MODELDEF scale (2.5) times ammoScale
+		float kitScale = 3.5f * 0.05f;	//the mod's MODELDEF scale (3.5) times ammoScale
 		float tpTimer = 0;	//> 0 while the exit teleport is counting down
 		float tpDelay = 3.0;	//seconds from pressing the button to the next level
 		float tpSndLead = 1.4;	//teleport.wav starts this long before the level changes (its length)
@@ -136,6 +149,8 @@ class _Scene
 		void drawWpnPickup();
 		void updateAmmoPickups();	//walk over a shell box to take it
 		void drawAmmoPickups();
+		void updateHealthPickups();	//walk over a stimpack or medikit to take it
+		void drawHealthPickups();
 		void pressBtn();	//F: start the teleport if standing on the exit and facing the button
 		bool updateTeleport();	//count down, cancel when the player leaves the exit, true when it finished (stage clear)
 		void pushApart(vec3&, float, float, vec3&, float, float, float);	//a, a body rad, a wall rad, b, b body rad, b wall rad, share of the push a takes (0..1)
